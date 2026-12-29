@@ -221,13 +221,20 @@
 
           if (tile === TileTypes.WALL) {
             this.drawSnowyPlatform(ctx, x, y, tileSize);
+          } else if (tile === TileTypes.LEDGE) {
+            this.drawExposedLedge(ctx, x, y, tileSize);
           } else if (tile === TileTypes.CREVASSE) {
             this.drawCrevasse(ctx, x, y, tileSize, c, r);
+          } else if (tile === TileTypes.BRIDGE) {
+            this.drawCrevasse(ctx, x, y, tileSize, c, r);
+            this.drawIcyBridge(ctx, x, y, tileSize);
           } else {
             this.drawIceFloorTile(ctx, x, y, tileSize, (r + c) % 2 === 0);
             if (tile === TileTypes.BELLOWS) {
               const bState = bellows ? bellows.find((b) => b.col === c && b.row === r) : null;
               this.drawBellowsTile(ctx, x, y, tileSize, bState);
+            } else if (tile === TileTypes.FORGE) {
+              this.drawForgeTile(ctx, x, y, tileSize, c, r);
             }
           }
         }
@@ -382,6 +389,107 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
       ctx.restore();
+    }
+
+    drawIcyBridge(ctx, x, y, size) {
+      const marginY = Math.max(6, Math.floor(size * 0.16));
+      const bridgeH = size - marginY * 2;
+      const by = y + marginY;
+
+      // Translucent crystal ice deck
+      const grad = ctx.createLinearGradient(x, by, x, by + bridgeH);
+      grad.addColorStop(0, "#e0f2fe");
+      grad.addColorStop(0.5, "#7dd3fc");
+      grad.addColorStop(1, "#38bdf8");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, by, size, bridgeH);
+
+      // Ice plank seams for readability
+      ctx.strokeStyle = "rgba(12, 74, 110, 0.35)";
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 2; i += 1) {
+        const px = x + (size / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(px, by);
+        ctx.lineTo(px, by + bridgeH);
+        ctx.stroke();
+      }
+
+      // Top and bottom frosty side rails
+      ctx.fillStyle = "#f0f9ff";
+      ctx.fillRect(x, by - 2, size, 4);
+      ctx.fillStyle = "#0369a1";
+      ctx.fillRect(x, by + bridgeH - 2, size, 4);
+    }
+
+    drawExposedLedge(ctx, x, y, size) {
+      // Exposed dark slate/alpine rock body
+      ctx.fillStyle = "#3f4c5c";
+      ctx.fillRect(x, y, size, size);
+
+      // Stratified rocky face bands
+      ctx.fillStyle = "#2d3748";
+      ctx.fillRect(x, y + size * 0.45, size, size * 0.25);
+      ctx.fillStyle = "#1e2631";
+      ctx.fillRect(x, y + size - 8, size, 8);
+
+      // Light snow dusting along top edge only (shows exposed stone)
+      ctx.fillStyle = "#dbeafe";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x + size, y + size * 0.16);
+      ctx.lineTo(x + size * 0.65, y + size * 0.24);
+      ctx.lineTo(x + size * 0.35, y + size * 0.14);
+      ctx.lineTo(x, y + size * 0.22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+    }
+
+    drawForgeTile(ctx, x, y, size, col, row) {
+      const cx = x + size / 2;
+      const cy = y + size / 2;
+      const flicker = 0.86 + Math.sin(this.time * 5.2 + col * 2 + row) * 0.14;
+
+      // Warm radial geothermal glow
+      const glow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.52);
+      glow.addColorStop(0, `rgba(251, 146, 60, ${(0.72 * flicker).toFixed(2)})`);
+      glow.addColorStop(0.55, `rgba(234, 88, 12, ${(0.36 * flicker).toFixed(2)})`);
+      glow.addColorStop(1, "rgba(234, 88, 12, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x, y, size, size);
+
+      // Circular stone forge hearth
+      ctx.fillStyle = "#292524";
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#78716c";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Molten ember core
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.21 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.1 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rising ember spark dot
+      const sparkY = cy - ((this.time * 22 + col * 9 + row * 5) % (size * 0.38));
+      const sparkX = cx + Math.sin(this.time * 4 + col) * 5;
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(sparkX, sparkY, 2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     drawGoalBeacon(ctx, x, y, size) {

@@ -269,7 +269,7 @@
         return true;
       }
       const tile = this.grid[row][col];
-      return tile === TileTypes.WALL || tile === TileTypes.CREVASSE;
+      return tile === TileTypes.WALL || tile === TileTypes.CREVASSE || tile === TileTypes.LEDGE;
     }
 
     findBlock(col, row) {

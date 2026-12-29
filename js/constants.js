@@ -20,6 +20,9 @@
     ICE_BLOCK: 3,  // Pushable glacier crate
     BELLOWS: 4,    // Glacial bellows vent
     CREVASSE: 5,   // Deep icy crevasse hazard/chasm
+    BRIDGE: 6,     // Walkable icy bridge spanning a crevasse
+    LEDGE: 7,      // Exposed rocky cliff ledge (solid)
+    FORGE: 8,      // Warm geothermal forge location (goal/landmark)
   });
 
   const Colors = Object.freeze({
