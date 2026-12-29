@@ -60,7 +60,9 @@
               direction: config ? config.direction : 0,
               targetDirection: config ? config.targetDirection : 0,
               connectionTo: config ? config.connectionTo : null,
-              compression: 0, // 0 = relaxed, 1 = fully compressed air bladder
+              compression: 0,      // 0 = relaxed, 1 = fully compressed
+              pressure: 0,         // 0..100 numeric pressure value
+              phase: "IDLE",       // IDLE | COMPRESSING | PRESSURIZED | RELEASING | RECOVERING
               charging: false,
               cooldown: 0,
             });
@@ -135,14 +137,20 @@
     }
 
     startCompressBellows(bellows) {
-      if (!bellows || !this.state.is(GameStates.PLAYING)) return;
-      bellows.charging = true;
+      const target = bellows || this.getNearestBellows();
+      if (!target || !this.state.is(GameStates.PLAYING)) return;
+      target.charging = true;
+      target.phase = target.pressure >= 80 ? "PRESSURIZED" : "COMPRESSING";
+      this.notifyHud();
     }
 
     releaseCompressBellows(bellows) {
-      if (!bellows || !this.state.is(GameStates.PLAYING)) return;
-      bellows.charging = false;
-      this.triggerBellowsGust(bellows);
+      const target = bellows || this.getNearestBellows();
+      if (!target || !this.state.is(GameStates.PLAYING)) return;
+      const releasePressure = Math.max(25, Math.round(target.pressure));
+      target.charging = false;
+      target.phase = "RELEASING";
+      this.triggerBellowsGust(target, releasePressure);
     }
 
     getDirectionVector(direction) {
@@ -171,15 +179,18 @@
       this.notifyHud();
     }
 
-    triggerBellowsGust(targetBellows = null) {
+    triggerBellowsGust(targetBellows = null, releasePressure = 60) {
       if (!this.state.is(GameStates.PLAYING)) return;
       const bellows = targetBellows || this.getNearestBellows();
       if (!bellows) return;
 
-      bellows.compression = 1;
-      bellows.cooldown = 0.25;
+      bellows.compression = Math.max(bellows.compression, releasePressure / 100);
+      bellows.pressure = releasePressure;
+      bellows.cooldown = 0.28;
+      bellows.phase = "RELEASING";
 
-      // Fire focused directional airflow along the bellows' aligned nozzle direction
+      // Higher pressure grants longer airflow push range (1..3 tiles)
+      const reach = releasePressure >= 80 ? 3 : releasePressure >= 45 ? 2 : 1;
       const dir = this.getDirectionVector(bellows.direction);
       const aligned = bellows.direction === bellows.targetDirection;
 
@@ -189,11 +200,11 @@
         dCol: dir.dCol,
         dRow: dir.dRow,
         progress: 0,
+        power: releasePressure / 100,
       });
 
       let pushedAny = false;
-      // Push any ice block within 3 tiles along the nozzle airflow path
-      for (let step = 1; step <= 3; step += 1) {
+      for (let step = 1; step <= reach; step += 1) {
         const checkCol = bellows.col + dir.dCol * step;
         const checkRow = bellows.row + dir.dRow * step;
         const block = this.findBlock(checkCol, checkRow);
@@ -213,13 +224,13 @@
       this.moves += 1;
       this.lastFeedback = {
         text: pushedAny
-          ? "Gust!"
+          ? `Gust! (${releasePressure}%)`
           : aligned
-            ? "Airflow → Forge!"
-            : "Air Puff",
+            ? `Airflow → Forge! (${releasePressure}%)`
+            : `Air Puff (${releasePressure}%)`,
         col: bellows.col,
         row: bellows.row,
-        timer: 0.85,
+        timer: 0.9,
       };
 
       if (this.checkWin()) {
@@ -326,15 +337,35 @@
         block.renderRow += (block.row - block.renderRow) * lerpFactor;
       }
 
-      // Update bellows air bladder compression/relaxation
+      // Update bellows air bladder compression states & pressure values
+      let pressureChanged = false;
       for (const b of this.bellows) {
+        const prevRounded = Math.round(b.pressure);
         if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+
         if (b.charging) {
-          b.compression = Math.min(1, b.compression + dt * 3.2);
+          b.compression = Math.min(1, b.compression + dt * 1.15);
+          b.pressure = Math.min(100, b.pressure + dt * 115);
+          b.phase = b.pressure >= 80 ? "PRESSURIZED" : "COMPRESSING";
+        } else if (b.cooldown > 0) {
+          b.phase = "RELEASING";
+          b.compression = Math.max(0, b.compression - dt * 2.2);
+          b.pressure = Math.max(0, b.pressure - dt * 240);
+        } else if (b.compression > 0.01 || b.pressure > 0.5) {
+          b.phase = "RECOVERING";
+          b.compression = Math.max(0, b.compression - dt * 1.8);
+          b.pressure = Math.max(0, b.pressure - dt * 140);
         } else {
-          b.compression = Math.max(0, b.compression - dt * 2.8);
+          b.compression = 0;
+          b.pressure = 0;
+          b.phase = "IDLE";
+        }
+
+        if (Math.round(b.pressure) !== prevRounded) {
+          pressureChanged = true;
         }
       }
+      if (pressureChanged) this.notifyHud();
 
       // Update active air puff wave particles
       for (let i = this.airPuffs.length - 1; i >= 0; i -= 1) {
@@ -358,10 +389,13 @@
     }
 
     notifyHud() {
+      const primaryBellows = this.getNearestBellows();
       this.onHudUpdate({
         levelNumber: this.levelIndex + 1,
         totalLevels: this.levels.length,
         moves: this.moves,
+        pressure: primaryBellows ? Math.round(primaryBellows.pressure) : 0,
+        bellowsPhase: primaryBellows ? primaryBellows.phase : "IDLE",
         state: this.state.get(),
       });
     }

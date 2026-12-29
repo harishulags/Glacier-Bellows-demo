@@ -8,6 +8,7 @@
   const canvas = document.getElementById("gameCanvas");
   const hudLevel = document.getElementById("hudLevel");
   const hudMoves = document.getElementById("hudMoves");
+  const hudPressure = document.getElementById("hudPressure");
   const hudState = document.getElementById("hudState");
 
   const overlay = document.getElementById("overlay");
@@ -30,9 +31,10 @@
     levels,
     stateManager,
     renderer,
-    onHudUpdate: ({ levelNumber, totalLevels, moves, state }) => {
+    onHudUpdate: ({ levelNumber, totalLevels, moves, pressure, state }) => {
       hudLevel.textContent = `${levelNumber} / ${totalLevels}`;
       hudMoves.textContent = String(moves);
+      if (hudPressure) hudPressure.textContent = `${pressure || 0}%`;
       hudState.textContent = state;
     },
   });
@@ -217,13 +219,23 @@
         break;
       case " ":
       case "e":
-        game.triggerBellowsGust();
+        if (!event.repeat) {
+          game.startCompressBellows();
+        }
         break;
       case "q":
         game.rotateBellows();
         break;
       default:
         break;
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const key = event.key.toLowerCase();
+    if (!stateManager.is(GameStates.PLAYING)) return;
+    if (key === " " || key === "e") {
+      game.releaseCompressBellows();
     }
   });
 

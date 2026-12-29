@@ -178,6 +178,40 @@
       ctx.lineTo(775, 535);
       ctx.stroke();
       ctx.restore();
+
+      // Diegetic pressure gauge ring & numeric readout while active
+      if (bState && (bState.pressure > 1 || bState.charging)) {
+        const pressure = Math.round(bState.pressure);
+        const pct = Math.max(0, Math.min(1, bState.pressure / 100));
+        const gaugeR = size * 0.44;
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + Math.PI * 2 * pct;
+
+        ctx.save();
+        // Background track
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Active pressure arc
+        ctx.strokeStyle =
+          pressure >= 80 ? "#fde047" : pressure >= 45 ? "#fb923c" : "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, startAngle, endAngle);
+        ctx.stroke();
+
+        // Pressure percentage label above tile
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#071829";
+        ctx.fillText(`${pressure}%`, cx + 1, y - 3);
+        ctx.fillStyle = pressure >= 80 ? "#fde047" : "#f8fafc";
+        ctx.fillText(`${pressure}%`, cx, y - 4);
+        ctx.restore();
+      }
     }
 
     getBoardMetrics(game) {
@@ -394,6 +428,40 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
       ctx.restore();
+
+      // Diegetic pressure gauge ring & numeric readout while active
+      if (bState && (bState.pressure > 1 || bState.charging)) {
+        const pressure = Math.round(bState.pressure);
+        const pct = Math.max(0, Math.min(1, bState.pressure / 100));
+        const gaugeR = size * 0.44;
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + Math.PI * 2 * pct;
+
+        ctx.save();
+        // Background track
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Active pressure arc
+        ctx.strokeStyle =
+          pressure >= 80 ? "#fde047" : pressure >= 45 ? "#fb923c" : "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, startAngle, endAngle);
+        ctx.stroke();
+
+        // Pressure percentage label above tile
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#071829";
+        ctx.fillText(`${pressure}%`, cx + 1, y - 3);
+        ctx.fillStyle = pressure >= 80 ? "#fde047" : "#f8fafc";
+        ctx.fillText(`${pressure}%`, cx, y - 4);
+        ctx.restore();
+      }
     }
 
     drawIcyBridge(ctx, x, y, size) {
@@ -609,6 +677,40 @@
       ctx.stroke();
 
       ctx.restore();
+
+      // Diegetic pressure gauge ring & numeric readout while active
+      if (bState && (bState.pressure > 1 || bState.charging)) {
+        const pressure = Math.round(bState.pressure);
+        const pct = Math.max(0, Math.min(1, bState.pressure / 100));
+        const gaugeR = size * 0.44;
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + Math.PI * 2 * pct;
+
+        ctx.save();
+        // Background track
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Active pressure arc
+        ctx.strokeStyle =
+          pressure >= 80 ? "#fde047" : pressure >= 45 ? "#fb923c" : "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, gaugeR, startAngle, endAngle);
+        ctx.stroke();
+
+        // Pressure percentage label above tile
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#071829";
+        ctx.fillText(`${pressure}%`, cx + 1, y - 3);
+        ctx.fillStyle = pressure >= 80 ? "#fde047" : "#f8fafc";
+        ctx.fillText(`${pressure}%`, cx, y - 4);
+        ctx.restore();
+      }
     }
 
     drawIceBlock(ctx, x, y, size, onGoal) {
