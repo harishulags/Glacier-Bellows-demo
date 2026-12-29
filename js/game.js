@@ -19,7 +19,8 @@
       this.bellows = [];
       this.airPuffs = [];
       this.airflowPulses = []; // Traveling compressed-air packets along bellows->forge pathways
-      this.forgeHeat = {};     // Keyed by "col,row" -> 0..100 heat level stoked by airflow
+      this.forgeHeat = {};     // Keyed by "col,row" -> 0..1000 °C heat level stoked by airflow
+      this.tokens = [];        // Lightweight physics tokens affected by gravity, wind & bellows
       this.player = null;
       this.moves = 0;
 
@@ -42,6 +43,14 @@
       this.airPuffs = [];
       this.airflowPulses = [];
       this.forgeHeat = {};
+      this.tokens = (this.levelData.tokens || []).map((t) => ({
+        col: t.col,
+        row: t.row,
+        vx: 0,
+        vy: 0,
+        radius: 0.22,
+        onGround: false,
+      }));
       this.tutorialFiredAir = false;
       this.hearthHoldTimer = 0; // Seconds all linked hearths have stayed >= targetTemp
       this.lastFeedback = null;
@@ -251,6 +260,19 @@
         if (this.isWall(checkCol, checkRow)) break;
       }
 
+      // Push lightweight gameplay tokens along the bellows airflow vector
+      for (const token of this.tokens) {
+        const dx = token.col - (bellows.col + 0.5);
+        const dy = token.row - (bellows.row + 0.5);
+        const dist = Math.hypot(dx, dy);
+        if (dist < reach + 1.4) {
+          const strength = (releasePressure / 100) * 6.5;
+          token.vx += dir.dCol * strength;
+          token.vy += dir.dRow * strength - 1.4; // Slight upward lift on gust
+          token.onGround = false;
+        }
+      }
+
       this.moves += 1;
       this.lastFeedback = {
         text: pushedAny
@@ -325,6 +347,19 @@
 
       this.player.col = nextCol;
       this.player.row = nextRow;
+      // Push lightweight gameplay tokens along the bellows airflow vector
+      for (const token of this.tokens) {
+        const dx = token.col - (bellows.col + 0.5);
+        const dy = token.row - (bellows.row + 0.5);
+        const dist = Math.hypot(dx, dy);
+        if (dist < reach + 1.4) {
+          const strength = (releasePressure / 100) * 6.5;
+          token.vx += dir.dCol * strength;
+          token.vy += dir.dRow * strength - 1.4; // Slight upward lift on gust
+          token.onGround = false;
+        }
+      }
+
       this.moves += 1;
 
       if (this.checkWin()) {
@@ -333,6 +368,14 @@
       }
 
       this.notifyHud();
+    }
+
+    isSolidPlatform(col, row) {
+      if (row < 0 || row >= this.grid.length || col < 0 || col >= this.grid[0].length) {
+        return true;
+      }
+      const tile = this.grid[row][col];
+      return tile === TileTypes.WALL || tile === TileTypes.LEDGE;
     }
 
     isWall(col, row) {
@@ -396,6 +439,40 @@
         }
       }
       if (pressureChanged) this.notifyHud();
+
+      // Physics update for lightweight gameplay tokens (gravity, wind, platform/ledge collisions)
+      const gravity = 7.5;
+      const windX = Math.sin(performance.now() * 0.0008) * 0.45;
+      for (const token of this.tokens) {
+        token.vy += gravity * dt;
+        token.vx += (token.onGround ? 0 : windX) * dt;
+        token.vx *= Math.pow(token.onGround ? 0.08 : 0.72, dt);
+
+        const nextCol = token.col + token.vx * dt;
+        const rowCheck = Math.floor(token.row);
+        if (
+          this.isSolidPlatform(Math.floor(nextCol - token.radius), rowCheck) ||
+          this.isSolidPlatform(Math.floor(nextCol + token.radius), rowCheck)
+        ) {
+          token.vx *= -0.45;
+        } else {
+          token.col = nextCol;
+        }
+
+        const nextRow = token.row + token.vy * dt;
+        const colCheck = Math.floor(token.col);
+        if (token.vy > 0 && this.isSolidPlatform(colCheck, Math.floor(nextRow + token.radius))) {
+          token.row = Math.floor(nextRow + token.radius) - token.radius;
+          token.vy = Math.abs(token.vy) > 1.2 ? -token.vy * 0.35 : 0;
+          token.onGround = token.vy === 0;
+        } else if (token.vy < 0 && this.isSolidPlatform(colCheck, Math.floor(nextRow - token.radius))) {
+          token.row = Math.floor(nextRow - token.radius) + 1 + token.radius;
+          token.vy *= -0.35;
+        } else {
+          token.row = nextRow;
+          token.onGround = false;
+        }
+      }
 
       // Update active air puff wave particles
       for (let i = this.airPuffs.length - 1; i >= 0; i -= 1) {

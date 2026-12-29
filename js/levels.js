@@ -33,6 +33,10 @@
         [1, 1, 1, 1, 1, 1, 1, 1],
       ],
       playerStart: { col: 1, row: 2 },
+      tokens: [
+        { col: 2.5, row: 1.4 },
+        { col: 5.5, row: 1.4 },
+      ],
       bellowsAssemblies: [
         {
           col: 2,
@@ -61,6 +65,11 @@
         [1, 1, 1, 1, 1, 1, 1, 1, 1],
       ],
       playerStart: { col: 1, row: 4 },
+      tokens: [
+        { col: 2.2, row: 1.3 },
+        { col: 5.2, row: 2.3 },
+        { col: 7.2, row: 2.3 },
+      ],
       bellowsAssemblies: [
         {
           col: 3,

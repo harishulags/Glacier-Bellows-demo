@@ -326,6 +326,45 @@
         }
       }
 
+      // Draw lightweight physics gameplay tokens
+      if (game.tokens && game.tokens.length > 0) {
+        for (const token of game.tokens) {
+          const tx = offsetX + token.col * tileSize;
+          const ty = offsetY + token.row * tileSize;
+          const r = tileSize * (token.radius || 0.22);
+
+          // Soft shadow underneath token
+          ctx.fillStyle = "rgba(7, 24, 41, 0.25)";
+          ctx.beginPath();
+          ctx.ellipse(tx, ty + r * 0.9, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Shimmering gold/cyan token disc
+          const grad = ctx.createRadialGradient(tx - r * 0.3, ty - r * 0.3, 2, tx, ty, r);
+          grad.addColorStop(0, "#fef9c3");
+          grad.addColorStop(0.55, "#facc15");
+          grad.addColorStop(1, "#ca8a04");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(tx, ty, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#fffbeb";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // Subtle center diamond emblem
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - r * 0.45);
+          ctx.lineTo(tx + r * 0.32, ty);
+          ctx.lineTo(tx, ty + r * 0.45);
+          ctx.lineTo(tx - r * 0.32, ty);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
       // Draw pushable ice blocks using smooth render coordinates
       for (const block of blocks) {
         const drawCol = block.renderCol !== undefined ? block.renderCol : block.col;
