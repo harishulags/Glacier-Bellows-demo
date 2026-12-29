@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glacier Bellows — 2D Space Puzzle</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="game-header">
+      <h1 class="game-title">Glacier Bellows</h1>
+      <div class="hud-bar" id="hudBar" aria-live="polite">
+        <span class="hud-item">Level: <strong id="hudLevel">1 / 2</strong></span>
+        <span class="hud-item">Moves: <strong id="hudMoves">0</strong></span>
+        <span class="hud-item">State: <strong id="hudState">MENU</strong></span>
+      </div>
+    </header>
+
+    <section class="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="600" aria-label="Glacier Bellows game screen"></canvas>
+
+      <!-- Overlay for Menu, Pause, Level Complete, Game Complete -->
+      <div class="overlay" id="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">Glacier Bellows</h2>
+          <p id="overlaySubtitle">A 2D space puzzle adventure across frozen orbital stations.</p>
+          <div class="overlay-actions">
+            <button type="button" class="btn btn-primary" id="btnStart">Start Game</button>
+            <button type="button" class="btn btn-secondary hidden" id="btnNext">Next Level</button>
+            <button type="button" class="btn btn-secondary hidden" id="btnRestart">Restart Level</button>
+            <button type="button" class="btn btn-secondary hidden" id="btnResume">Resume</button>
+          </div>
+          <p class="controls-hint">Move: Arrow Keys / WASD &nbsp;|&nbsp; Pause: P / Esc &nbsp;|&nbsp; Reset: R</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <div class="footer-controls">
+        <button type="button" class="btn btn-small" id="btnLevel1">Level 1</button>
+        <button type="button" class="btn btn-small" id="btnLevel2">Level 2</button>
+        <button type="button" class="btn btn-small" id="btnFooterPause">Pause</button>
+        <button type="button" class="btn btn-small" id="btnFooterReset">Reset</button>
+      </div>
+      <span class="footer-status">HTML5 Canvas • 2 Playable Levels Ready</span>
+    </footer>
+  </main>
+
+  <script src="js/constants.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
