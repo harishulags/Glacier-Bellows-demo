@@ -463,16 +463,30 @@
       const primaryBellows = this.getNearestBellows();
       const temps = Object.values(this.forgeHeat);
       const maxForgeTemp = temps.length > 0 ? Math.round(Math.max(...temps)) : 20;
-      const { heatedCount, totalHearths } = this.getHearthStatus();
+      const { heatedCount, totalHearths, targetTemp } = this.getHearthStatus();
+      const aligned = primaryBellows
+        ? primaryBellows.direction === primaryBellows.targetDirection
+        : false;
+      const airflowStatus =
+        this.airflowPulses.length > 0
+          ? "FLOWING"
+          : aligned
+            ? "ALIGNED"
+            : "MISALIGNED";
+
       this.onHudUpdate({
         levelNumber: this.levelIndex + 1,
         totalLevels: this.levels.length,
         moves: this.moves,
         pressure: primaryBellows ? Math.round(primaryBellows.pressure) : 0,
         bellowsPhase: primaryBellows ? primaryBellows.phase : "IDLE",
+        airflowStatus,
+        aligned,
         forgeTemp: maxForgeTemp,
         heatedCount,
         totalHearths,
+        targetTemp,
+        objective: this.levelData ? this.levelData.subtitle : "",
         state: this.state.get(),
       });
     }

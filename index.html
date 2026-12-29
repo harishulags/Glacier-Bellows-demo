@@ -9,14 +9,31 @@
 <body>
   <main class="app-shell">
     <header class="game-header">
-      <h1 class="game-title">Glacier Bellows</h1>
-      <div class="hud-bar" id="hudBar" aria-live="polite">
-        <span class="hud-item">Level: <strong id="hudLevel">1 / 2</strong></span>
-        <span class="hud-item">Moves: <strong id="hudMoves">0</strong></span>
-        <span class="hud-item">Pressure: <strong id="hudPressure">0%</strong></span>
-        <span class="hud-item">Forge: <strong id="hudForgeTemp">20°C</strong></span>
-        <span class="hud-item">Hearths: <strong id="hudHearths">0 / 2</strong></span>
-        <span class="hud-item">State: <strong id="hudState">MENU</strong></span>
+      <div class="header-top">
+        <h1 class="game-title">Glacier Bellows</h1>
+        <div class="hud-bar" id="hudBar" aria-live="polite">
+          <span class="hud-item">Level: <strong id="hudLevel">1 / 2</strong></span>
+          <span class="hud-item">Moves: <strong id="hudMoves">0</strong></span>
+          <span class="hud-item">Airflow: <strong id="hudAirflow" class="status-pill">ALIGNED</strong></span>
+          <span class="hud-item">Forge: <strong id="hudForgeTemp">20°C</strong></span>
+          <span class="hud-item">Hearths: <strong id="hudHearths">0 / 2</strong></span>
+          <span class="hud-item">State: <strong id="hudState">MENU</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-telemetry">
+        <div class="hud-meter-group">
+          <label for="hudPressureBar">Bellows Pressure: <strong id="hudPressure">0%</strong></label>
+          <div class="meter-track">
+            <div class="meter-fill" id="hudPressureBar" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="hud-objective" id="hudObjective">
+          Objective: Align bellows, heat all linked hearths, and place ice blocks on beacons.
+        </div>
+        <div class="hud-warning hidden" id="hudWarning" role="status">
+          Warning: Align bellows (Q / Right-Click) to feed linked hearths!
+        </div>
       </div>
     </header>
 

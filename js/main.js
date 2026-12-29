@@ -9,8 +9,12 @@
   const hudLevel = document.getElementById("hudLevel");
   const hudMoves = document.getElementById("hudMoves");
   const hudPressure = document.getElementById("hudPressure");
+  const hudPressureBar = document.getElementById("hudPressureBar");
+  const hudAirflow = document.getElementById("hudAirflow");
   const hudForgeTemp = document.getElementById("hudForgeTemp");
   const hudHearths = document.getElementById("hudHearths");
+  const hudObjective = document.getElementById("hudObjective");
+  const hudWarning = document.getElementById("hudWarning");
   const hudState = document.getElementById("hudState");
 
   const overlay = document.getElementById("overlay");
@@ -33,12 +37,47 @@
     levels,
     stateManager,
     renderer,
-    onHudUpdate: ({ levelNumber, totalLevels, moves, pressure, forgeTemp, heatedCount, totalHearths, state }) => {
+    onHudUpdate: ({
+      levelNumber,
+      totalLevels,
+      moves,
+      pressure,
+      airflowStatus,
+      aligned,
+      forgeTemp,
+      heatedCount,
+      totalHearths,
+      targetTemp,
+      objective,
+      state,
+    }) => {
       hudLevel.textContent = `${levelNumber} / ${totalLevels}`;
       hudMoves.textContent = String(moves);
       if (hudPressure) hudPressure.textContent = `${pressure || 0}%`;
+      if (hudPressureBar) hudPressureBar.style.width = `${pressure || 0}%`;
+      if (hudAirflow) {
+        hudAirflow.textContent = airflowStatus || "IDLE";
+        hudAirflow.className = "status-pill";
+        if (airflowStatus === "FLOWING" || aligned) {
+          hudAirflow.classList.add("aligned");
+        } else {
+          hudAirflow.classList.add("warning");
+        }
+      }
       if (hudForgeTemp) hudForgeTemp.textContent = `${forgeTemp || 20}°C`;
       if (hudHearths) hudHearths.textContent = `${heatedCount || 0} / ${totalHearths || 0}`;
+      if (hudObjective && objective) hudObjective.textContent = `Objective: ${objective}`;
+      if (hudWarning) {
+        if (!aligned && state === GameStates.PLAYING) {
+          hudWarning.textContent = "Warning: Bellows misaligned — press Q or Right-Click to align!";
+          hudWarning.classList.remove("hidden");
+        } else if (heatedCount < totalHearths && state === GameStates.PLAYING) {
+          hudWarning.textContent = `Hearths cooling — heat all linked hearths to ${targetTemp || 250}°C!`;
+          hudWarning.classList.remove("hidden");
+        } else {
+          hudWarning.classList.add("hidden");
+        }
+      }
       hudState.textContent = state;
     },
   });
