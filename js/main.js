@@ -9,6 +9,7 @@
   const hudLevel = document.getElementById("hudLevel");
   const hudMoves = document.getElementById("hudMoves");
   const hudPressure = document.getElementById("hudPressure");
+  const hudForgeTemp = document.getElementById("hudForgeTemp");
   const hudState = document.getElementById("hudState");
 
   const overlay = document.getElementById("overlay");
@@ -31,10 +32,11 @@
     levels,
     stateManager,
     renderer,
-    onHudUpdate: ({ levelNumber, totalLevels, moves, pressure, state }) => {
+    onHudUpdate: ({ levelNumber, totalLevels, moves, pressure, forgeTemp, state }) => {
       hudLevel.textContent = `${levelNumber} / ${totalLevels}`;
       hudMoves.textContent = String(moves);
       if (hudPressure) hudPressure.textContent = `${pressure || 0}%`;
+      if (hudForgeTemp) hudForgeTemp.textContent = `${forgeTemp || 20}°C`;
       hudState.textContent = state;
     },
   });

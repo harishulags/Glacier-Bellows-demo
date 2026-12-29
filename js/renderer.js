@@ -524,11 +524,12 @@
       ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
     }
 
-    drawForgeTile(ctx, x, y, size, col, row, heat = 0) {
+    drawForgeTile(ctx, x, y, size, col, row, temp = 20) {
       const cx = x + size / 2;
       const cy = y + size / 2;
-      const boost = 1 + (heat / 100) * 0.45;
-      const flicker = (0.86 + Math.sin(this.time * (5.2 + heat * 0.04) + col * 2 + row) * 0.14) * boost;
+      const heatPct = Math.max(0, Math.min(1, (temp - 20) / 980));
+      const boost = 1 + heatPct * 0.45;
+      const flicker = (0.86 + Math.sin(this.time * (5.2 + heatPct * 4) + col * 2 + row) * 0.14) * boost;
 
       // Warm radial geothermal glow
       const glow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.52 * boost);
@@ -543,39 +544,50 @@
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = heat > 20 ? "#fbbf24" : "#78716c";
+      ctx.strokeStyle = heatPct > 0.25 ? "#fbbf24" : "#78716c";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
       // Molten ember core
-      ctx.fillStyle = "#f97316";
+      ctx.fillStyle = heatPct > 0.75 ? "#fef08a" : "#f97316";
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.21 * Math.min(1.3, flicker), 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#fde047";
+      ctx.fillStyle = heatPct > 0.5 ? "#ffffff" : "#fde047";
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.1 * Math.min(1.35, flicker), 0, Math.PI * 2);
       ctx.fill();
 
       // Rising ember spark dot
-      const sparkY = cy - ((this.time * (22 + heat * 0.4) + col * 9 + row * 5) % (size * 0.38));
+      const sparkY = cy - ((this.time * (22 + heatPct * 38) + col * 9 + row * 5) % (size * 0.38));
       const sparkX = cx + Math.sin(this.time * 4 + col) * 5;
       ctx.fillStyle = "#fef08a";
       ctx.beginPath();
-      ctx.arc(sparkX, sparkY, 2 + (heat / 100) * 1.2, 0, Math.PI * 2);
+      ctx.arc(sparkX, sparkY, 2 + heatPct * 1.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Compact forge heat/airflow meter bar at bottom of tile
-      if (heat > 1) {
-        const barW = size - 14;
-        const barX = x + 7;
-        const barY = y + size - 8;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-        ctx.fillRect(barX, barY, barW, 4);
-        ctx.fillStyle = heat >= 70 ? "#fde047" : "#fb923c";
-        ctx.fillRect(barX, barY, barW * (heat / 100), 4);
-      }
+      // Numeric temperature readout above forge hearth
+      const roundedTemp = Math.round(temp);
+      ctx.save();
+      ctx.font = '700 10.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#071829";
+      ctx.fillText(`${roundedTemp}°C`, cx + 1, y + 10);
+      ctx.fillStyle =
+        heatPct >= 0.7 ? "#fde047" : heatPct >= 0.25 ? "#fdba74" : "#bae6fd";
+      ctx.fillText(`${roundedTemp}°C`, cx, y + 9);
+      ctx.restore();
+
+      // Compact forge temperature meter bar at bottom of tile
+      const barW = size - 14;
+      const barX = x + 7;
+      const barY = y + size - 8;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(barX, barY, barW, 4);
+      ctx.fillStyle =
+        heatPct >= 0.7 ? "#fde047" : heatPct >= 0.25 ? "#fb923c" : "#38bdf8";
+      ctx.fillRect(barX, barY, barW * Math.max(0.05, heatPct), 4);
     }
 
     drawGoalBeacon(ctx, x, y, size) {

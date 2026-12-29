@@ -72,6 +72,9 @@
             });
             return TileTypes.BELLOWS;
           }
+          if (cell === TileTypes.FORGE) {
+            this.forgeHeat[`${c},${r}`] = 20; // Ambient glacier temperature (°C)
+          }
           return cell;
         })
       );
@@ -398,24 +401,32 @@
         pulse.progress += dt * pulse.speed;
         if (pulse.progress >= 1) {
           const key = `${pulse.toCol},${pulse.toRow}`;
-          const prevHeat = this.forgeHeat[key] || 0;
-          this.forgeHeat[key] = Math.min(100, prevHeat + pulse.pressure * 0.65);
+          const prevTemp = this.forgeHeat[key] !== undefined ? this.forgeHeat[key] : 20;
+          const gain = Math.round(pulse.pressure * 4.5); // Up to +450°C at full pressure
+          this.forgeHeat[key] = Math.min(1000, prevTemp + gain);
           this.lastFeedback = {
-            text: `Forge +${Math.round(pulse.pressure * 0.65)}°`,
+            text: `Forge +${gain}°C`,
             col: pulse.toCol,
             row: pulse.toRow,
-            timer: 0.85,
+            timer: 0.9,
           };
           this.airflowPulses.splice(i, 1);
+          this.notifyHud();
         }
       }
 
-      // Gently cool down forge heat over time
+      // Gradually cool forge hearths toward ambient (20°C) when airflow is insufficient
+      let tempChanged = false;
       for (const key of Object.keys(this.forgeHeat)) {
-        if (this.forgeHeat[key] > 0) {
-          this.forgeHeat[key] = Math.max(0, this.forgeHeat[key] - dt * 10);
+        const prevRounded = Math.round(this.forgeHeat[key]);
+        if (this.forgeHeat[key] > 20) {
+          this.forgeHeat[key] = Math.max(20, this.forgeHeat[key] - dt * 32);
+        }
+        if (Math.round(this.forgeHeat[key]) !== prevRounded) {
+          tempChanged = true;
         }
       }
+      if (tempChanged) this.notifyHud();
 
       // Update floating input feedback
       if (this.lastFeedback) {
@@ -432,12 +443,15 @@
 
     notifyHud() {
       const primaryBellows = this.getNearestBellows();
+      const temps = Object.values(this.forgeHeat);
+      const maxForgeTemp = temps.length > 0 ? Math.round(Math.max(...temps)) : 20;
       this.onHudUpdate({
         levelNumber: this.levelIndex + 1,
         totalLevels: this.levels.length,
         moves: this.moves,
         pressure: primaryBellows ? Math.round(primaryBellows.pressure) : 0,
         bellowsPhase: primaryBellows ? primaryBellows.phase : "IDLE",
+        forgeTemp: maxForgeTemp,
         state: this.state.get(),
       });
     }
