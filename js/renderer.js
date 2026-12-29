@@ -877,26 +877,38 @@
       ctx.font = '12.5px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(game.levelData.subtitle, 28, 53);
 
-      // Step-by-step tutorial banner on Level 1
+      // Step-by-step tutorial banner & hold-progress bar on Level 1
       if (game.getTutorialStep) {
         const tut = game.getTutorialStep();
         if (tut) {
           const bw = GAME_WIDTH - 64;
           const bx = 32;
-          const by = GAME_HEIGHT - 44;
+          const by = GAME_HEIGHT - 48;
           ctx.save();
-          ctx.fillStyle = "rgba(10, 29, 55, 0.84)";
+          ctx.fillStyle = "rgba(10, 29, 55, 0.86)";
           ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.roundRect(bx, by, bw, 32, 8);
+          ctx.roundRect(bx, by, bw, 36, 8);
           ctx.fill();
           ctx.stroke();
 
           ctx.font = '600 12.5px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = "center";
           ctx.fillStyle = "#e0f2fe";
-          ctx.fillText(`Step ${tut.step}/${tut.total}: ${tut.text}`, GAME_WIDTH / 2, by + 20);
+          ctx.fillText(`Step ${tut.step}/${tut.total}: ${tut.text}`, GAME_WIDTH / 2, by + 18);
+
+          // Hold-duration progress bar inside banner
+          if (game.levelData && game.levelData.holdDuration) {
+            const pct = Math.max(0, Math.min(1, (game.hearthHoldTimer || 0) / game.levelData.holdDuration));
+            const pbX = bx + 16;
+            const pbY = by + 26;
+            const pbW = bw - 32;
+            ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+            ctx.fillRect(pbX, pbY, pbW, 5);
+            ctx.fillStyle = pct >= 1 ? "#34d399" : "#38bdf8";
+            ctx.fillRect(pbX, pbY, pbW * pct, 5);
+          }
           ctx.restore();
         }
       }

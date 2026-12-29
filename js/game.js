@@ -43,6 +43,7 @@
       this.airflowPulses = [];
       this.forgeHeat = {};
       this.tutorialFiredAir = false;
+      this.hearthHoldTimer = 0; // Seconds all linked hearths have stayed >= targetTemp
       this.lastFeedback = null;
 
       this.grid = this.levelData.grid.map((row, r) =>
@@ -437,6 +438,24 @@
       }
       if (tempChanged) this.notifyHud();
 
+      // Track hold-duration objective when all linked hearths are maintained >= targetTemp
+      if (this.state.is(GameStates.PLAYING) && this.levelData && this.levelData.holdDuration) {
+        const { heatedCount, totalHearths } = this.getHearthStatus();
+        if (totalHearths > 0 && heatedCount === totalHearths) {
+          this.hearthHoldTimer = Math.min(
+            this.levelData.holdDuration,
+            this.hearthHoldTimer + dt
+          );
+          if (this.hearthHoldTimer >= this.levelData.holdDuration) {
+            const isLastLevel = this.levelIndex === this.levels.length - 1;
+            this.state.set(isLastLevel ? GameStates.GAME_COMPLETE : GameStates.LEVEL_COMPLETE);
+            this.notifyHud();
+          }
+        } else if (this.hearthHoldTimer > 0) {
+          this.hearthHoldTimer = Math.max(0, this.hearthHoldTimer - dt * 0.5);
+        }
+      }
+
       // Update floating input feedback
       if (this.lastFeedback) {
         this.lastFeedback.timer -= dt;
@@ -475,6 +494,21 @@
           step: 3,
           total: 4,
           text: `Pump the bellows to heat all linked hearths to ${targetTemp}°C (${heatedCount}/${totalHearths}).`,
+        };
+      }
+      if (heatedCount < totalHearths) {
+        return {
+          step: 3,
+          total: 4,
+          text: `Pump the bellows to heat all linked hearths to ${targetTemp}°C (${heatedCount}/${totalHearths}).`,
+        };
+      }
+      if (this.levelData.holdDuration) {
+        const remaining = Math.max(0, this.levelData.holdDuration - this.hearthHoldTimer).toFixed(1);
+        return {
+          step: 4,
+          total: 4,
+          text: `Maintain both hearths ≥ ${targetTemp}°C! Hold steady for ${remaining}s more.`,
         };
       }
       return {

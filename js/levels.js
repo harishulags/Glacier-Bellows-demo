@@ -20,9 +20,10 @@
     {
       id: 1,
       name: "Drift Gate Forge (Tutorial)",
-      subtitle: "Tutorial: Align bellows, compress air bladder, heat both hearths, then place the block.",
+      subtitle: "Hold both linked hearths at 250°C+ for 5s to complete the tutorial room!",
       isTutorial: true,
       targetTemp: 250,
+      holdDuration: 5.0,
       grid: [
         [1, 1, 1, 7, 7, 1, 1, 1],
         [1, 8, 0, 0, 5, 0, 0, 1],
