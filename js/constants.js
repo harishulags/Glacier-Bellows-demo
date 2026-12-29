@@ -15,26 +15,51 @@
 
   const TileTypes = Object.freeze({
     EMPTY: 0,
-    WALL: 1,
-    GOAL: 2,
-    ICE_BLOCK: 3,
-    BELLOWS: 4, // Placeholder for future directional bellows/wind puzzle mechanic
+    WALL: 1,       // Snowy glacier platform / ice barrier
+    GOAL: 2,       // Thermal beacon goal
+    ICE_BLOCK: 3,  // Pushable glacier crate
+    BELLOWS: 4,    // Glacial bellows vent
+    CREVASSE: 5,   // Deep icy crevasse hazard/chasm
   });
 
   const Colors = Object.freeze({
-    spaceBg: "#040814",
-    star: "#d8f0ff",
-    gridLine: "rgba(125, 211, 252, 0.12)",
-    floor: "rgba(16, 30, 56, 0.65)",
-    wall: "#1e3a5f",
-    wallHighlight: "#38bdf8",
-    goal: "rgba(52, 211, 153, 0.25)",
+    // Alpine sky & atmosphere
+    skyTop: "#0a1d37",
+    skyMid: "#1b456e",
+    skyHorizon: "#7fb8d9",
+    peakFar: "#274b6d",
+    peakMid: "#3c6a8e",
+    peakSnow: "#e8f6ff",
+    icefieldBase: "#b9ddf0",
+    icefieldShade: "#7baed0",
+
+    // Platforms & terrain
+    floorLight: "rgba(220, 242, 255, 0.72)",
+    floorDark: "rgba(176, 214, 238, 0.65)",
+    gridLine: "rgba(44, 96, 138, 0.16)",
+    platformBody: "#2d5a7b",
+    platformEdge: "#183750",
+    snowCap: "#f4fbff",
+    snowShadow: "#c8e3f5",
+
+    // Crevasse
+    crevasseRim: "#5fa8d3",
+    crevasseDeep: "#071829",
+    crevasseGlow: "rgba(56, 189, 248, 0.35)",
+
+    // Game objects
+    goal: "rgba(16, 185, 129, 0.28)",
     goalBorder: "#34d399",
-    block: "#7dd3fc",
+    goalCore: "#a7f3d0",
+    block: "#93e0ff",
+    blockShade: "#3898c8",
     blockOnGoal: "#34d399",
+    blockOnGoalShade: "#0f766e",
     bellows: "#f59e0b",
-    player: "#e0f2fe",
-    playerCore: "#38bdf8",
+    bellowsRim: "#fef3c7",
+    player: "#f8fafc",
+    playerCore: "#0ea5e9",
+    playerAccent: "#fb923c",
   });
 
   global.GlacierConstants = {

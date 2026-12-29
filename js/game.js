@@ -37,7 +37,7 @@
             return TileTypes.EMPTY;
           }
           if (cell === TileTypes.ICE_BLOCK) {
-            this.blocks.push({ col: c, row: r });
+            this.blocks.push({ col: c, row: r, renderCol: c, renderRow: r });
             return TileTypes.EMPTY;
           }
           return cell;
@@ -47,6 +47,8 @@
       this.player = {
         col: this.levelData.playerStart.col,
         row: this.levelData.playerStart.row,
+        renderCol: this.levelData.playerStart.col,
+        renderRow: this.levelData.playerStart.row,
       };
 
       this.notifyHud();
@@ -118,7 +120,8 @@
       if (row < 0 || row >= this.grid.length || col < 0 || col >= this.grid[0].length) {
         return true;
       }
-      return this.grid[row][col] === TileTypes.WALL;
+      const tile = this.grid[row][col];
+      return tile === TileTypes.WALL || tile === TileTypes.CREVASSE;
     }
 
     findBlock(col, row) {
@@ -134,6 +137,16 @@
 
     update(dt) {
       this.renderer.updateBackground(dt);
+
+      const lerpFactor = Math.min(1, dt * 16);
+      if (this.player) {
+        this.player.renderCol += (this.player.col - this.player.renderCol) * lerpFactor;
+        this.player.renderRow += (this.player.row - this.player.renderRow) * lerpFactor;
+      }
+      for (const block of this.blocks) {
+        block.renderCol += (block.col - block.renderCol) * lerpFactor;
+        block.renderRow += (block.row - block.renderRow) * lerpFactor;
+      }
     }
 
     render() {
