@@ -146,6 +146,17 @@
     }
   });
 
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (!stateManager.is(GameStates.PLAYING)) return;
+    const cell = getGridCellFromMouse(event);
+    if (!cell) return;
+    const bellows = game.findBellows(cell.col, cell.row);
+    if (bellows) {
+      game.rotateBellows(bellows);
+    }
+  });
+
   canvas.addEventListener("mousedown", (event) => {
     if (event.button !== 0 || !stateManager.is(GameStates.PLAYING)) return;
     const cell = getGridCellFromMouse(event);
@@ -207,6 +218,9 @@
       case " ":
       case "e":
         game.triggerBellowsGust();
+        break;
+      case "q":
+        game.rotateBellows();
         break;
       default:
         break;

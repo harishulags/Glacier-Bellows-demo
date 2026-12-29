@@ -51,9 +51,15 @@
             return TileTypes.EMPTY;
           }
           if (cell === TileTypes.BELLOWS) {
+            const config = (this.levelData.bellowsAssemblies || []).find(
+              (a) => a.col === c && a.row === r
+            );
             this.bellows.push({
               col: c,
               row: r,
+              direction: config ? config.direction : 0,
+              targetDirection: config ? config.targetDirection : 0,
+              connectionTo: config ? config.connectionTo : null,
               compression: 0, // 0 = relaxed, 1 = fully compressed air bladder
               charging: false,
               cooldown: 0,
@@ -139,6 +145,32 @@
       this.triggerBellowsGust(bellows);
     }
 
+    getDirectionVector(direction) {
+      const vectors = [
+        { dCol: 1, dRow: 0 },  // 0: East
+        { dCol: 0, dRow: 1 },  // 1: South
+        { dCol: -1, dRow: 0 }, // 2: West
+        { dCol: 0, dRow: -1 }, // 3: North
+      ];
+      return vectors[((direction % 4) + 4) % 4];
+    }
+
+    rotateBellows(targetBellows = null) {
+      if (!this.state.is(GameStates.PLAYING)) return;
+      const bellows = targetBellows || this.getNearestBellows();
+      if (!bellows) return;
+
+      bellows.direction = (bellows.direction + 1) % 4;
+      const aligned = bellows.direction === bellows.targetDirection;
+      this.lastFeedback = {
+        text: aligned ? "Aligned!" : "Rotated",
+        col: bellows.col,
+        row: bellows.row,
+        timer: 0.65,
+      };
+      this.notifyHud();
+    }
+
     triggerBellowsGust(targetBellows = null) {
       if (!this.state.is(GameStates.PLAYING)) return;
       const bellows = targetBellows || this.getNearestBellows();
@@ -147,49 +179,47 @@
       bellows.compression = 1;
       bellows.cooldown = 0.25;
 
-      // Spawn directional air puff visual waves from the bellows
-      const dirs = [
-        { dCol: 1, dRow: 0 },
-        { dCol: -1, dRow: 0 },
-        { dCol: 0, dRow: -1 },
-        { dCol: 0, dRow: 1 },
-      ];
+      // Fire focused directional airflow along the bellows' aligned nozzle direction
+      const dir = this.getDirectionVector(bellows.direction);
+      const aligned = bellows.direction === bellows.targetDirection;
+
+      this.airPuffs.push({
+        col: bellows.col,
+        row: bellows.row,
+        dCol: dir.dCol,
+        dRow: dir.dRow,
+        progress: 0,
+      });
 
       let pushedAny = false;
-      for (const dir of dirs) {
-        this.airPuffs.push({
-          col: bellows.col,
-          row: bellows.row,
-          dCol: dir.dCol,
-          dRow: dir.dRow,
-          progress: 0,
-        });
-
-        // Push any ice block within 2 tiles along this cardinal direction
-        for (let step = 1; step <= 2; step += 1) {
-          const checkCol = bellows.col + dir.dCol * step;
-          const checkRow = bellows.row + dir.dRow * step;
-          const block = this.findBlock(checkCol, checkRow);
-          if (block) {
-            const destCol = checkCol + dir.dCol;
-            const destRow = checkRow + dir.dRow;
-            if (!this.isWall(destCol, destRow) && !this.findBlock(destCol, destRow)) {
-              block.col = destCol;
-              block.row = destRow;
-              pushedAny = true;
-            }
-            break;
+      // Push any ice block within 3 tiles along the nozzle airflow path
+      for (let step = 1; step <= 3; step += 1) {
+        const checkCol = bellows.col + dir.dCol * step;
+        const checkRow = bellows.row + dir.dRow * step;
+        const block = this.findBlock(checkCol, checkRow);
+        if (block) {
+          const destCol = checkCol + dir.dCol;
+          const destRow = checkRow + dir.dRow;
+          if (!this.isWall(destCol, destRow) && !this.findBlock(destCol, destRow)) {
+            block.col = destCol;
+            block.row = destRow;
+            pushedAny = true;
           }
-          if (this.isWall(checkCol, checkRow)) break;
+          break;
         }
+        if (this.isWall(checkCol, checkRow)) break;
       }
 
       this.moves += 1;
       this.lastFeedback = {
-        text: pushedAny ? "Gust!" : "Air Puff",
+        text: pushedAny
+          ? "Gust!"
+          : aligned
+            ? "Airflow → Forge!"
+            : "Air Puff",
         col: bellows.col,
         row: bellows.row,
-        timer: 0.75,
+        timer: 0.85,
       };
 
       if (this.checkWin()) {

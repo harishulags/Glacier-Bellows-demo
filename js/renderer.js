@@ -240,6 +240,11 @@
         }
       }
 
+      // Draw connection conduits linking bellows assemblies to forge hearths
+      if (bellows) {
+        this.drawBellowsConnections(ctx, bellows, offsetX, offsetY, tileSize);
+      }
+
       // Draw interactive hover highlight
       if (hoveredCell && game.state.is(global.GlacierConstants.GameStates.PLAYING)) {
         const isBellows = Boolean(game.findBellows(hoveredCell.col, hoveredCell.row));
@@ -515,39 +520,95 @@
       ctx.fill();
     }
 
+    drawBellowsConnections(ctx, bellowsList, offsetX, offsetY, tileSize) {
+      for (const b of bellowsList) {
+        if (!b.connectionTo) continue;
+        const x1 = offsetX + b.col * tileSize + tileSize / 2;
+        const y1 = offsetY + b.row * tileSize + tileSize / 2;
+        const x2 = offsetX + b.connectionTo.col * tileSize + tileSize / 2;
+        const y2 = offsetY + b.connectionTo.row * tileSize + tileSize / 2;
+        const aligned = b.direction === b.targetDirection;
+
+        ctx.save();
+        ctx.strokeStyle = aligned
+          ? "rgba(251, 191, 36, 0.75)"
+          : "rgba(148, 163, 184, 0.42)";
+        ctx.lineWidth = aligned ? 3.5 : 2;
+        ctx.setLineDash(aligned ? [8, 6] : [5, 7]);
+        ctx.lineDashOffset = aligned ? -this.time * 28 : 0;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Anchor connection rivet dots at both ends
+        for (const [ax, ay] of [[x1, y1], [x2, y2]]) {
+          ctx.fillStyle = aligned ? "#fde047" : "#94a3b8";
+          ctx.beginPath();
+          ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
     drawBellowsTile(ctx, x, y, size, bState) {
       const cx = x + size / 2;
       const cy = y + size / 2;
       const compression = bState ? bState.compression : 0;
-      const r = size * (0.26 - compression * 0.08);
+      const direction = bState ? bState.direction : 0;
+      const aligned = bState ? bState.direction === bState.targetDirection : false;
+      const angle = direction * (Math.PI / 2);
+      const r = size * (0.28 - compression * 0.08);
       const puff = (this.time * 1.4) % 1;
 
-      // Brass/amber air bladder ring
-      ctx.fillStyle =
-        compression > 0.05
-          ? `rgba(251, 191, 36, ${(0.22 + compression * 0.35).toFixed(2)})`
-          : "rgba(245, 158, 11, 0.2)";
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      // Anchor plate / frame base
+      ctx.fillStyle = "#3b2f2f";
       ctx.beginPath();
-      ctx.ellipse(cx, cy, r + 5, (r + 5) * (1 - compression * 0.25), 0, 0, Math.PI * 2);
+      ctx.roundRect(-size * 0.34, -size * 0.28, size * 0.56, size * 0.56, 6);
+      ctx.fill();
+      ctx.strokeStyle = aligned ? "#fde047" : "#b45309";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Accordion-pleated air bladder (compresses horizontally toward nozzle)
+      const bladderW = size * 0.42 * (1 - compression * 0.35);
+      ctx.fillStyle = compression > 0.1 ? "#fbbf24" : "#d97706";
+      ctx.beginPath();
+      ctx.ellipse(-size * 0.08, 0, bladderW * 0.55, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Brass directional nozzle pointing along +X (rotated by angle)
+      ctx.fillStyle = aligned ? "#fde047" : "#f59e0b";
+      ctx.beginPath();
+      ctx.moveTo(size * 0.12, -size * 0.12);
+      ctx.lineTo(size * 0.38, -size * 0.06);
+      ctx.lineTo(size * 0.38, size * 0.06);
+      ctx.lineTo(size * 0.12, size * 0.12);
+      ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = compression > 0.2 ? "#fde68a" : Colors.bellows;
-      ctx.lineWidth = 2.5;
+      // Alignment chevron glow ahead of nozzle
+      ctx.strokeStyle = aligned
+        ? `rgba(254, 240, 138, ${(0.55 + (1 - puff) * 0.45).toFixed(2)})`
+        : "rgba(186, 230, 253, 0.55)";
+      ctx.lineWidth = 2;
+      const tipX = size * 0.42 + puff * 6;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, r, r * (1 - compression * 0.25), 0, 0, Math.PI * 2);
+      ctx.moveTo(tipX - 5, -5);
+      ctx.lineTo(tipX, 0);
+      ctx.lineTo(tipX - 5, 5);
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.moveTo(cx - r * 1.25, cy);
-      ctx.lineTo(cx + r * 1.25, cy);
-      ctx.stroke();
-
-      // Subtle animated air puff ring
-      ctx.strokeStyle = `rgba(254, 243, 199, ${(1 - puff) * 0.6})`;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * (0.7 + puff * 0.9), 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.restore();
     }
 
     drawIceBlock(ctx, x, y, size, onGoal) {
