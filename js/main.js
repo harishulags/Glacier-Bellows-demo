@@ -31,6 +31,7 @@
   const btnLevel2 = document.getElementById("btnLevel2");
   const btnFooterPause = document.getElementById("btnFooterPause");
   const btnFooterReset = document.getElementById("btnFooterReset");
+  const btnMute = document.getElementById("btnMute");
 
   const stateManager = new window.StateManager(GameStates.MENU);
   const renderer = new window.Renderer(canvas);
@@ -141,11 +142,19 @@
 
   stateManager.onChange((nextState) => {
     updateOverlay(nextState);
+    if (window.GlacierAudio) {
+      if (nextState === GameStates.LEVEL_COMPLETE || nextState === GameStates.GAME_COMPLETE) {
+        window.GlacierAudio.playWin();
+      } else if (nextState === GameStates.LEVEL_FAILED) {
+        window.GlacierAudio.playFail();
+      }
+    }
     game.notifyHud();
   });
 
   // UI buttons
   btnStart.addEventListener("click", () => {
+    if (window.GlacierAudio) window.GlacierAudio.unlock();
     if (stateManager.is(GameStates.GAME_COMPLETE)) {
       game.loadLevel(0);
     }
@@ -156,6 +165,15 @@
   btnNext.addEventListener("click", () => game.nextLevel());
   btnRestart.addEventListener("click", () => game.restartLevel());
   btnResume.addEventListener("click", () => game.togglePause());
+
+  if (btnMute) {
+    btnMute.addEventListener("click", () => {
+      if (!window.GlacierAudio) return;
+      window.GlacierAudio.unlock();
+      const muted = window.GlacierAudio.toggleMute();
+      btnMute.textContent = muted ? "Sound: OFF" : "Sound: ON";
+    });
+  }
 
   btnLevel1.addEventListener("click", () => {
     game.loadLevel(0);

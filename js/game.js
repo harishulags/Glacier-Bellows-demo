@@ -209,6 +209,7 @@
       if (!bellows) return;
 
       bellows.direction = (bellows.direction + 1) % 4;
+      if (global.GlacierAudio) global.GlacierAudio.playRotate();
       const aligned = bellows.direction === bellows.targetDirection;
       this.lastFeedback = {
         text: aligned ? "Aligned!" : "Rotated",
@@ -228,6 +229,7 @@
       bellows.pressure = releasePressure;
       bellows.cooldown = 0.28;
       bellows.phase = "RELEASING";
+      if (global.GlacierAudio) global.GlacierAudio.playBellowsGust(releasePressure);
 
       // Higher pressure grants longer airflow push range (1..3 tiles)
       const reach = releasePressure >= 80 ? 3 : releasePressure >= 45 ? 2 : 1;
@@ -476,6 +478,7 @@
             c.phase = "COLLAPSING";
             c.duration = 0.9;
             c.timer = 0.9;
+            if (global.GlacierAudio) global.GlacierAudio.playCorniceCrack();
             // Apply downward shear force to nearby tokens & chill nearby forge hearths
             for (const token of this.tokens) {
               if (Math.abs(token.col - (c.col + 0.5)) < 1.3 && token.row >= c.row && token.row < c.row + 3) {
@@ -587,6 +590,7 @@
           const prevTemp = this.forgeHeat[key] !== undefined ? this.forgeHeat[key] : 20;
           const gain = Math.round(pulse.pressure * 4.5); // Up to +450°C at full pressure
           this.forgeHeat[key] = Math.min(1000, prevTemp + gain);
+          if (global.GlacierAudio) global.GlacierAudio.playForgeHeat();
           this.lastFeedback = {
             text: `Forge +${gain}°C`,
             col: pulse.toCol,
