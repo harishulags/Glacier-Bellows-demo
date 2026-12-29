@@ -74,6 +74,9 @@
       }
 
       this.drawSnowfall(ctx);
+      if (game.wind) {
+        this.drawWindEffects(ctx, game.wind);
+      }
       this.drawCanvasStatus(ctx, game);
     }
 
@@ -883,6 +886,77 @@
       ctx.beginPath();
       ctx.arc(cx, cy + bob + radius * 0.52, radius * 0.22, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    drawWindEffects(ctx, wind) {
+      const dir = wind.direction;
+      const isWarning = wind.phase === "WARNING";
+      const isGusting = wind.phase === "GUSTING";
+
+      // Sweeping horizontal wind streaks across the alpine icefield
+      if (isWarning || isGusting) {
+        const count = isGusting ? 18 : 7;
+        const speed = isGusting ? 620 : 220;
+        ctx.save();
+        ctx.strokeStyle = isGusting
+          ? "rgba(224, 242, 254, 0.55)"
+          : "rgba(186, 230, 253, 0.28)";
+        ctx.lineWidth = isGusting ? 2.2 : 1.4;
+        for (let i = 0; i < count; i += 1) {
+          const baseY = 90 + ((i * 31) % (GAME_HEIGHT - 160));
+          const len = isGusting ? 65 + (i % 4) * 28 : 38;
+          const rawX = ((this.time * speed + i * 113) % (GAME_WIDTH + len * 2)) - len;
+          const x = dir > 0 ? rawX : GAME_WIDTH - rawX;
+          ctx.beginPath();
+          ctx.moveTo(x, baseY);
+          ctx.lineTo(x + dir * len, baseY);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Diegetic wind indicator badge in top-right corner
+      const bx = GAME_WIDTH - 196;
+      const by = 12;
+      const bw = 180;
+      const bh = 44;
+      const pct = Math.max(0, Math.min(1, wind.timer / (wind.duration || 1)));
+
+      ctx.save();
+      ctx.fillStyle = isGusting
+        ? "rgba(14, 116, 144, 0.85)"
+        : isWarning
+          ? "rgba(180, 83, 9, 0.82)"
+          : "rgba(10, 29, 55, 0.62)";
+      ctx.strokeStyle = isGusting
+        ? "#7dd3fc"
+        : isWarning
+          ? "#fde047"
+          : "rgba(125, 211, 252, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      const arrow = dir > 0 ? "→" : "←";
+      const label = isGusting
+        ? `GUSTING ${arrow}`
+        : isWarning
+          ? `WIND WARN ${arrow}`
+          : `Wind Calm ${arrow}`;
+
+      ctx.font = '700 12.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillStyle = isWarning ? "#fef08a" : "#f0f9ff";
+      ctx.fillText(label, bx + bw / 2, by + 20);
+
+      // Phase countdown bar
+      ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+      ctx.fillRect(bx + 14, by + 30, bw - 28, 5);
+      ctx.fillStyle = isGusting ? "#38bdf8" : isWarning ? "#fde047" : "#94a3b8";
+      ctx.fillRect(bx + 14, by + 30, (bw - 28) * pct, 5);
+      ctx.restore();
     }
 
     drawSnowfall(ctx) {

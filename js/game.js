@@ -21,6 +21,13 @@
       this.airflowPulses = []; // Traveling compressed-air packets along bellows->forge pathways
       this.forgeHeat = {};     // Keyed by "col,row" -> 0..1000 °C heat level stoked by airflow
       this.tokens = [];        // Lightweight physics tokens affected by gravity, wind & bellows
+      this.wind = {
+        phase: "CALM",         // CALM | WARNING | GUSTING
+        direction: 1,          // 1 = East (→), -1 = West (←)
+        timer: 4.5,
+        duration: 4.5,
+        strength: 0,
+      };
       this.player = null;
       this.moves = 0;
 
@@ -440,9 +447,36 @@
       }
       if (pressureChanged) this.notifyHud();
 
-      // Physics update for lightweight gameplay tokens (gravity, wind, platform/ledge collisions)
+      // Update periodic alpine wind gust cycle (CALM -> WARNING -> GUSTING)
+      this.wind.timer -= dt;
+      if (this.wind.timer <= 0) {
+        if (this.wind.phase === "CALM") {
+          this.wind.phase = "WARNING";
+          this.wind.duration = 2.0;
+          this.wind.timer = 2.0;
+          this.wind.strength = 0.25;
+        } else if (this.wind.phase === "WARNING") {
+          this.wind.phase = "GUSTING";
+          this.wind.duration = 2.2;
+          this.wind.timer = 2.2;
+          this.wind.strength = 1.0;
+        } else {
+          this.wind.phase = "CALM";
+          this.wind.duration = 4.5;
+          this.wind.timer = 4.5;
+          this.wind.strength = 0;
+          this.wind.direction *= -1; // Alternate East / West gusts
+        }
+      }
+
+      // Physics update for lightweight gameplay tokens (gravity, wind gusts, platform/ledge collisions)
       const gravity = 7.5;
-      const windX = Math.sin(performance.now() * 0.0008) * 0.45;
+      const windX =
+        this.wind.phase === "GUSTING"
+          ? this.wind.direction * 6.8
+          : this.wind.phase === "WARNING"
+            ? this.wind.direction * 1.1
+            : Math.sin(performance.now() * 0.0008) * 0.4;
       for (const token of this.tokens) {
         token.vy += gravity * dt;
         token.vx += (token.onGround ? 0 : windX) * dt;
