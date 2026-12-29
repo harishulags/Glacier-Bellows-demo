@@ -7,6 +7,7 @@
 
   const canvas = document.getElementById("gameCanvas");
   const hudLevel = document.getElementById("hudLevel");
+  const hudTime = document.getElementById("hudTime");
   const hudMoves = document.getElementById("hudMoves");
   const hudPressure = document.getElementById("hudPressure");
   const hudPressureBar = document.getElementById("hudPressureBar");
@@ -40,6 +41,7 @@
     onHudUpdate: ({
       levelNumber,
       totalLevels,
+      timeRemaining,
       moves,
       pressure,
       airflowStatus,
@@ -52,6 +54,7 @@
       state,
     }) => {
       hudLevel.textContent = `${levelNumber} / ${totalLevels}`;
+      if (hudTime) hudTime.textContent = `${timeRemaining ?? 0}s`;
       hudMoves.textContent = String(moves);
       if (hudPressure) hudPressure.textContent = `${pressure || 0}%`;
       if (hudPressureBar) hudPressureBar.style.width = `${pressure || 0}%`;
@@ -110,9 +113,18 @@
         break;
       case GameStates.LEVEL_COMPLETE:
         overlayTitle.textContent = `Level ${game.levelIndex + 1} Complete!`;
-        overlaySubtitle.textContent = `Solved in ${game.moves} moves.`;
+        overlaySubtitle.textContent = `Solved in ${game.moves} moves with ${Math.ceil(game.levelTimer)}s remaining.`;
         btnNext.classList.remove("hidden");
+        btnRestart.textContent = "Replay Level";
         btnRestart.classList.remove("hidden");
+        break;
+      case GameStates.LEVEL_FAILED:
+        overlayTitle.textContent = `Level ${game.levelIndex + 1} Failed`;
+        overlaySubtitle.textContent = game.failReason || "The forge hearths cooled down before time ran out.";
+        btnRestart.textContent = "Instant Restart";
+        btnRestart.classList.remove("hidden");
+        btnStart.textContent = "Back to Level 1";
+        btnStart.classList.remove("hidden");
         break;
       case GameStates.GAME_COMPLETE:
         overlayTitle.textContent = "All Levels Complete!";

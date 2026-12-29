@@ -69,6 +69,8 @@
       }));
       this.tutorialFiredAir = false;
       this.hearthHoldTimer = 0; // Seconds all linked hearths have stayed >= targetTemp
+      this.levelTimer = this.levelData.timeLimit || 90;
+      this.failReason = "";
       this.lastFeedback = null;
 
       this.grid = this.levelData.grid.map((row, r) =>
@@ -610,6 +612,17 @@
       }
       if (tempChanged) this.notifyHud();
 
+      // Track level countdown timer & lose condition (LEVEL_FAILED)
+      if (this.state.is(GameStates.PLAYING) && this.levelTimer > 0) {
+        this.levelTimer = Math.max(0, this.levelTimer - dt);
+        if (this.levelTimer === 0) {
+          this.failReason = "Time expired before all linked hearths were sustained.";
+          this.state.set(GameStates.LEVEL_FAILED);
+          this.notifyHud();
+          return;
+        }
+      }
+
       // Track hold-duration objective when all linked hearths are maintained >= targetTemp
       if (this.state.is(GameStates.PLAYING) && this.levelData && this.levelData.holdDuration) {
         const { heatedCount, totalHearths } = this.getHearthStatus();
@@ -720,6 +733,7 @@
         levelNumber: this.levelIndex + 1,
         totalLevels: this.levels.length,
         moves: this.moves,
+        timeRemaining: Math.ceil(this.levelTimer || 0),
         pressure: primaryBellows ? Math.round(primaryBellows.pressure) : 0,
         bellowsPhase: primaryBellows ? primaryBellows.phase : "IDLE",
         airflowStatus,
