@@ -1,5 +1,5 @@
 /**
- * Core game logic and level management for Glacier Bellows.
+ * Core game logic, bellows interaction, and level management for Glacier Bellows.
  */
 (function (global) {
   const { GameStates, TileTypes } = global.GlacierConstants;
@@ -16,8 +16,14 @@
       this.grid = [];
       this.goals = [];
       this.blocks = [];
+      this.bellows = [];
+      this.airPuffs = [];
       this.player = null;
       this.moves = 0;
+
+      // Mouse / hover feedback state
+      this.hoveredCell = null;
+      this.lastFeedback = null; // { text, col, row, timer }
 
       this.loadLevel(0);
     }
@@ -30,6 +36,10 @@
 
       this.goals = [];
       this.blocks = [];
+      this.bellows = [];
+      this.airPuffs = [];
+      this.lastFeedback = null;
+
       this.grid = this.levelData.grid.map((row, r) =>
         row.map((cell, c) => {
           if (cell === TileTypes.GOAL) {
@@ -40,6 +50,16 @@
             this.blocks.push({ col: c, row: r, renderCol: c, renderRow: r });
             return TileTypes.EMPTY;
           }
+          if (cell === TileTypes.BELLOWS) {
+            this.bellows.push({
+              col: c,
+              row: r,
+              compression: 0, // 0 = relaxed, 1 = fully compressed air bladder
+              charging: false,
+              cooldown: 0,
+            });
+            return TileTypes.BELLOWS;
+          }
           return cell;
         })
       );
@@ -49,6 +69,7 @@
         row: this.levelData.playerStart.row,
         renderCol: this.levelData.playerStart.col,
         renderRow: this.levelData.playerStart.row,
+        facing: { dCol: 1, dRow: 0 },
       };
 
       this.notifyHud();
@@ -85,19 +106,146 @@
       this.notifyHud();
     }
 
+    setHoveredCell(cell) {
+      this.hoveredCell = cell;
+    }
+
+    findBellows(col, row) {
+      return this.bellows.find((b) => b.col === col && b.row === row) || null;
+    }
+
+    getNearestBellows() {
+      if (!this.player || this.bellows.length === 0) return null;
+      let best = null;
+      let bestDist = Infinity;
+      for (const b of this.bellows) {
+        const dist = Math.abs(b.col - this.player.col) + Math.abs(b.row - this.player.row);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = b;
+        }
+      }
+      return best;
+    }
+
+    startCompressBellows(bellows) {
+      if (!bellows || !this.state.is(GameStates.PLAYING)) return;
+      bellows.charging = true;
+    }
+
+    releaseCompressBellows(bellows) {
+      if (!bellows || !this.state.is(GameStates.PLAYING)) return;
+      bellows.charging = false;
+      this.triggerBellowsGust(bellows);
+    }
+
+    triggerBellowsGust(targetBellows = null) {
+      if (!this.state.is(GameStates.PLAYING)) return;
+      const bellows = targetBellows || this.getNearestBellows();
+      if (!bellows) return;
+
+      bellows.compression = 1;
+      bellows.cooldown = 0.25;
+
+      // Spawn directional air puff visual waves from the bellows
+      const dirs = [
+        { dCol: 1, dRow: 0 },
+        { dCol: -1, dRow: 0 },
+        { dCol: 0, dRow: -1 },
+        { dCol: 0, dRow: 1 },
+      ];
+
+      let pushedAny = false;
+      for (const dir of dirs) {
+        this.airPuffs.push({
+          col: bellows.col,
+          row: bellows.row,
+          dCol: dir.dCol,
+          dRow: dir.dRow,
+          progress: 0,
+        });
+
+        // Push any ice block within 2 tiles along this cardinal direction
+        for (let step = 1; step <= 2; step += 1) {
+          const checkCol = bellows.col + dir.dCol * step;
+          const checkRow = bellows.row + dir.dRow * step;
+          const block = this.findBlock(checkCol, checkRow);
+          if (block) {
+            const destCol = checkCol + dir.dCol;
+            const destRow = checkRow + dir.dRow;
+            if (!this.isWall(destCol, destRow) && !this.findBlock(destCol, destRow)) {
+              block.col = destCol;
+              block.row = destRow;
+              pushedAny = true;
+            }
+            break;
+          }
+          if (this.isWall(checkCol, checkRow)) break;
+        }
+      }
+
+      this.moves += 1;
+      this.lastFeedback = {
+        text: pushedAny ? "Gust!" : "Air Puff",
+        col: bellows.col,
+        row: bellows.row,
+        timer: 0.75,
+      };
+
+      if (this.checkWin()) {
+        const isLastLevel = this.levelIndex === this.levels.length - 1;
+        this.state.set(isLastLevel ? GameStates.GAME_COMPLETE : GameStates.LEVEL_COMPLETE);
+      }
+
+      this.notifyHud();
+    }
+
+    handleTileClick(col, row) {
+      if (!this.state.is(GameStates.PLAYING) || !this.player) return;
+
+      // 1. Clicking a bellows compresses & fires it
+      const bellows = this.findBellows(col, row);
+      if (bellows) {
+        this.triggerBellowsGust(bellows);
+        return;
+      }
+
+      // 2. Clicking an adjacent tile moves the player in that direction
+      const dCol = col - this.player.col;
+      const dRow = row - this.player.row;
+      if (Math.abs(dCol) + Math.abs(dRow) === 1) {
+        this.tryMove(dCol, dRow);
+      }
+    }
+
     tryMove(dCol, dRow) {
       if (!this.state.is(GameStates.PLAYING)) return;
 
+      this.player.facing = { dCol, dRow };
       const nextCol = this.player.col + dCol;
       const nextRow = this.player.row + dRow;
 
-      if (this.isWall(nextCol, nextRow)) return;
+      if (this.isWall(nextCol, nextRow)) {
+        this.lastFeedback = {
+          text: "Blocked",
+          col: nextCol,
+          row: nextRow,
+          timer: 0.45,
+        };
+        return;
+      }
 
       const block = this.findBlock(nextCol, nextRow);
       if (block) {
         const pushCol = nextCol + dCol;
         const pushRow = nextRow + dRow;
         if (this.isWall(pushCol, pushRow) || this.findBlock(pushCol, pushRow)) {
+          this.lastFeedback = {
+            text: "Can't Push",
+            col: block.col,
+            row: block.row,
+            timer: 0.5,
+          };
           return;
         }
         block.col = pushCol;
@@ -146,6 +294,32 @@
       for (const block of this.blocks) {
         block.renderCol += (block.col - block.renderCol) * lerpFactor;
         block.renderRow += (block.row - block.renderRow) * lerpFactor;
+      }
+
+      // Update bellows air bladder compression/relaxation
+      for (const b of this.bellows) {
+        if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+        if (b.charging) {
+          b.compression = Math.min(1, b.compression + dt * 3.2);
+        } else {
+          b.compression = Math.max(0, b.compression - dt * 2.8);
+        }
+      }
+
+      // Update active air puff wave particles
+      for (let i = this.airPuffs.length - 1; i >= 0; i -= 1) {
+        this.airPuffs[i].progress += dt * 2.6;
+        if (this.airPuffs[i].progress >= 1) {
+          this.airPuffs.splice(i, 1);
+        }
+      }
+
+      // Update floating input feedback
+      if (this.lastFeedback) {
+        this.lastFeedback.timer -= dt;
+        if (this.lastFeedback.timer <= 0) {
+          this.lastFeedback = null;
+        }
       }
     }
 

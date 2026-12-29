@@ -111,6 +111,62 @@
   btnFooterPause.addEventListener("click", () => game.togglePause());
   btnFooterReset.addEventListener("click", () => game.restartLevel());
 
+  // Helper to convert mouse event to logical grid cell
+  function getGridCellFromMouse(event) {
+    const rect = canvas.getBoundingClientRect();
+    const logicalX = ((event.clientX - rect.left) / rect.width) * window.GlacierConstants.GAME_WIDTH;
+    const logicalY = ((event.clientY - rect.top) / rect.height) * window.GlacierConstants.GAME_HEIGHT;
+    return renderer.screenToGrid(logicalX, logicalY, game);
+  }
+
+  let activePressedBellows = null;
+
+  canvas.addEventListener("mousemove", (event) => {
+    const cell = getGridCellFromMouse(event);
+    game.setHoveredCell(cell);
+
+    if (cell && stateManager.is(GameStates.PLAYING)) {
+      const isBellows = Boolean(game.findBellows(cell.col, cell.row));
+      const isAdjacent =
+        game.player &&
+        Math.abs(cell.col - game.player.col) + Math.abs(cell.row - game.player.row) === 1 &&
+        !game.isWall(cell.col, cell.row);
+      canvas.style.cursor = isBellows || isAdjacent ? "pointer" : "default";
+    } else {
+      canvas.style.cursor = "default";
+    }
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    game.setHoveredCell(null);
+    canvas.style.cursor = "default";
+    if (activePressedBellows) {
+      game.releaseCompressBellows(activePressedBellows);
+      activePressedBellows = null;
+    }
+  });
+
+  canvas.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || !stateManager.is(GameStates.PLAYING)) return;
+    const cell = getGridCellFromMouse(event);
+    if (!cell) return;
+
+    const bellows = game.findBellows(cell.col, cell.row);
+    if (bellows) {
+      activePressedBellows = bellows;
+      game.startCompressBellows(bellows);
+    } else {
+      game.handleTileClick(cell.col, cell.row);
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (activePressedBellows) {
+      game.releaseCompressBellows(activePressedBellows);
+      activePressedBellows = null;
+    }
+  });
+
   // Keyboard input
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
@@ -147,6 +203,10 @@
       case "arrowright":
       case "d":
         game.tryMove(1, 0);
+        break;
+      case " ":
+      case "e":
+        game.triggerBellowsGust();
         break;
       default:
         break;

@@ -180,11 +180,9 @@
       ctx.restore();
     }
 
-    drawLevel(ctx, game) {
-      const { grid, goals, blocks, player } = game;
-      const rows = grid.length;
-      const cols = grid[0].length;
-
+    getBoardMetrics(game) {
+      const rows = game.grid.length;
+      const cols = game.grid[0].length;
       const tileSize = Math.floor(
         Math.min((GAME_WIDTH - 110) / cols, (GAME_HEIGHT - 145) / rows)
       );
@@ -192,6 +190,21 @@
       const boardH = rows * tileSize;
       const offsetX = Math.floor((GAME_WIDTH - boardW) / 2);
       const offsetY = Math.floor((GAME_HEIGHT - boardH) / 2) + 22;
+      return { rows, cols, tileSize, boardW, boardH, offsetX, offsetY };
+    }
+
+    screenToGrid(x, y, game) {
+      if (!game.grid || game.grid.length === 0) return null;
+      const { rows, cols, tileSize, offsetX, offsetY } = this.getBoardMetrics(game);
+      const col = Math.floor((x - offsetX) / tileSize);
+      const row = Math.floor((y - offsetY) / tileSize);
+      if (col < 0 || col >= cols || row < 0 || row >= rows) return null;
+      return { col, row };
+    }
+
+    drawLevel(ctx, game) {
+      const { grid, goals, blocks, bellows, airPuffs, player, hoveredCell, lastFeedback } = game;
+      const { rows, cols, tileSize, boardW, boardH, offsetX, offsetY } = this.getBoardMetrics(game);
 
       // Soft drop shadow beneath the entire playable icefield platform
       ctx.fillStyle = "rgba(7, 24, 41, 0.32)";
@@ -213,9 +226,30 @@
           } else {
             this.drawIceFloorTile(ctx, x, y, tileSize, (r + c) % 2 === 0);
             if (tile === TileTypes.BELLOWS) {
-              this.drawBellowsTile(ctx, x, y, tileSize);
+              const bState = bellows ? bellows.find((b) => b.col === c && b.row === r) : null;
+              this.drawBellowsTile(ctx, x, y, tileSize, bState);
             }
           }
+        }
+      }
+
+      // Draw interactive hover highlight
+      if (hoveredCell && game.state.is(global.GlacierConstants.GameStates.PLAYING)) {
+        const isBellows = Boolean(game.findBellows(hoveredCell.col, hoveredCell.row));
+        const isAdjacent =
+          player &&
+          Math.abs(hoveredCell.col - player.col) + Math.abs(hoveredCell.row - player.row) === 1 &&
+          !game.isWall(hoveredCell.col, hoveredCell.row);
+        if (isBellows || isAdjacent) {
+          const hx = offsetX + hoveredCell.col * tileSize;
+          const hy = offsetY + hoveredCell.row * tileSize;
+          ctx.save();
+          ctx.strokeStyle = isBellows ? "#fbbf24" : "#38bdf8";
+          ctx.fillStyle = isBellows ? "rgba(251, 191, 36, 0.16)" : "rgba(56, 189, 248, 0.16)";
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(hx + 2, hy + 2, tileSize - 4, tileSize - 4);
+          ctx.strokeRect(hx + 2, hy + 2, tileSize - 4, tileSize - 4);
+          ctx.restore();
         }
       }
 
@@ -224,6 +258,24 @@
         const x = offsetX + goal.col * tileSize;
         const y = offsetY + goal.row * tileSize;
         this.drawGoalBeacon(ctx, x, y, tileSize);
+      }
+
+      // Draw air puff waves from bellows
+      if (airPuffs) {
+        for (const puff of airPuffs) {
+          const px =
+            offsetX + (puff.col + puff.dCol * (puff.progress * 1.9)) * tileSize + tileSize / 2;
+          const py =
+            offsetY + (puff.row + puff.dRow * (puff.progress * 1.9)) * tileSize + tileSize / 2;
+          const alpha = (1 - puff.progress) * 0.75;
+          ctx.save();
+          ctx.strokeStyle = `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, tileSize * (0.14 + puff.progress * 0.24), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       // Draw pushable ice blocks using smooth render coordinates
@@ -243,6 +295,22 @@
         const cx = offsetX + drawCol * tileSize + tileSize / 2;
         const cy = offsetY + drawRow * tileSize + tileSize / 2;
         this.drawPlayer(ctx, cx, cy, tileSize);
+      }
+
+      // Draw floating input feedback badge
+      if (lastFeedback) {
+        const fx = offsetX + lastFeedback.col * tileSize + tileSize / 2;
+        const fy = offsetY + lastFeedback.row * tileSize - 6 - (0.75 - lastFeedback.timer) * 18;
+        const alpha = Math.min(1, lastFeedback.timer * 2.2);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#071829";
+        ctx.fillText(lastFeedback.text, fx + 1, fy + 1);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText(lastFeedback.text, fx, fy);
+        ctx.restore();
       }
     }
 
@@ -339,22 +407,26 @@
       ctx.fill();
     }
 
-    drawBellowsTile(ctx, x, y, size) {
+    drawBellowsTile(ctx, x, y, size, bState) {
       const cx = x + size / 2;
       const cy = y + size / 2;
-      const r = size * 0.24;
+      const compression = bState ? bState.compression : 0;
+      const r = size * (0.26 - compression * 0.08);
       const puff = (this.time * 1.4) % 1;
 
-      // Brass/amber vent ring
-      ctx.fillStyle = "rgba(245, 158, 11, 0.2)";
+      // Brass/amber air bladder ring
+      ctx.fillStyle =
+        compression > 0.05
+          ? `rgba(251, 191, 36, ${(0.22 + compression * 0.35).toFixed(2)})`
+          : "rgba(245, 158, 11, 0.2)";
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, r + 5, (r + 5) * (1 - compression * 0.25), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = Colors.bellows;
+      ctx.strokeStyle = compression > 0.2 ? "#fde68a" : Colors.bellows;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, r, r * (1 - compression * 0.25), 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.beginPath();
