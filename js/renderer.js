@@ -268,15 +268,16 @@
               const bState = bellows ? bellows.find((b) => b.col === c && b.row === r) : null;
               this.drawBellowsTile(ctx, x, y, tileSize, bState);
             } else if (tile === TileTypes.FORGE) {
-              this.drawForgeTile(ctx, x, y, tileSize, c, r);
+              const heat = (game.forgeHeat && game.forgeHeat[`${c},${r}`]) || 0;
+              this.drawForgeTile(ctx, x, y, tileSize, c, r, heat);
             }
           }
         }
       }
 
-      // Draw connection conduits linking bellows assemblies to forge hearths
+      // Draw connection conduits & traveling airflow pulses linking bellows to forge hearths
       if (bellows) {
-        this.drawBellowsConnections(ctx, bellows, offsetX, offsetY, tileSize);
+        this.drawBellowsConnections(ctx, bellows, offsetX, offsetY, tileSize, game.airflowPulses);
       }
 
       // Draw interactive hover highlight
@@ -523,15 +524,16 @@
       ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
     }
 
-    drawForgeTile(ctx, x, y, size, col, row) {
+    drawForgeTile(ctx, x, y, size, col, row, heat = 0) {
       const cx = x + size / 2;
       const cy = y + size / 2;
-      const flicker = 0.86 + Math.sin(this.time * 5.2 + col * 2 + row) * 0.14;
+      const boost = 1 + (heat / 100) * 0.45;
+      const flicker = (0.86 + Math.sin(this.time * (5.2 + heat * 0.04) + col * 2 + row) * 0.14) * boost;
 
       // Warm radial geothermal glow
-      const glow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.52);
-      glow.addColorStop(0, `rgba(251, 146, 60, ${(0.72 * flicker).toFixed(2)})`);
-      glow.addColorStop(0.55, `rgba(234, 88, 12, ${(0.36 * flicker).toFixed(2)})`);
+      const glow = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.52 * boost);
+      glow.addColorStop(0, `rgba(251, 146, 60, ${Math.min(1, 0.72 * flicker).toFixed(2)})`);
+      glow.addColorStop(0.55, `rgba(234, 88, 12, ${Math.min(1, 0.36 * flicker).toFixed(2)})`);
       glow.addColorStop(1, "rgba(234, 88, 12, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(x, y, size, size);
@@ -541,28 +543,39 @@
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#78716c";
+      ctx.strokeStyle = heat > 20 ? "#fbbf24" : "#78716c";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
       // Molten ember core
       ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.21 * flicker, 0, Math.PI * 2);
+      ctx.arc(cx, cy, size * 0.21 * Math.min(1.3, flicker), 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.1 * flicker, 0, Math.PI * 2);
+      ctx.arc(cx, cy, size * 0.1 * Math.min(1.35, flicker), 0, Math.PI * 2);
       ctx.fill();
 
       // Rising ember spark dot
-      const sparkY = cy - ((this.time * 22 + col * 9 + row * 5) % (size * 0.38));
+      const sparkY = cy - ((this.time * (22 + heat * 0.4) + col * 9 + row * 5) % (size * 0.38));
       const sparkX = cx + Math.sin(this.time * 4 + col) * 5;
       ctx.fillStyle = "#fef08a";
       ctx.beginPath();
-      ctx.arc(sparkX, sparkY, 2, 0, Math.PI * 2);
+      ctx.arc(sparkX, sparkY, 2 + (heat / 100) * 1.2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Compact forge heat/airflow meter bar at bottom of tile
+      if (heat > 1) {
+        const barW = size - 14;
+        const barX = x + 7;
+        const barY = y + size - 8;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+        ctx.fillRect(barX, barY, barW, 4);
+        ctx.fillStyle = heat >= 70 ? "#fde047" : "#fb923c";
+        ctx.fillRect(barX, barY, barW * (heat / 100), 4);
+      }
     }
 
     drawGoalBeacon(ctx, x, y, size) {
@@ -588,7 +601,7 @@
       ctx.fill();
     }
 
-    drawBellowsConnections(ctx, bellowsList, offsetX, offsetY, tileSize) {
+    drawBellowsConnections(ctx, bellowsList, offsetX, offsetY, tileSize, airflowPulses = []) {
       for (const b of bellowsList) {
         if (!b.connectionTo) continue;
         const x1 = offsetX + b.col * tileSize + tileSize / 2;
@@ -610,6 +623,22 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
+        // Directional flow chevron at midpoint
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.strokeStyle = aligned ? "#fde047" : "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -5);
+        ctx.lineTo(4, 0);
+        ctx.lineTo(-6, 5);
+        ctx.stroke();
+        ctx.restore();
+
         // Anchor connection rivet dots at both ends
         for (const [ax, ay] of [[x1, y1], [x2, y2]]) {
           ctx.fillStyle = aligned ? "#fde047" : "#94a3b8";
@@ -617,6 +646,29 @@
           ctx.arc(ax, ay, 4, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      }
+
+      // Draw traveling compressed-air pulse packets
+      for (const pulse of airflowPulses) {
+        const x1 = offsetX + pulse.fromCol * tileSize + tileSize / 2;
+        const y1 = offsetY + pulse.fromRow * tileSize + tileSize / 2;
+        const x2 = offsetX + pulse.toCol * tileSize + tileSize / 2;
+        const y2 = offsetY + pulse.toRow * tileSize + tileSize / 2;
+        const px = x1 + (x2 - x1) * pulse.progress;
+        const py = y1 + (y2 - y1) * pulse.progress;
+        const strength = pulse.pressure / 100;
+        const radius = 6 + strength * 8;
+
+        ctx.save();
+        const grad = ctx.createRadialGradient(px, py, 2, px, py, radius * 1.6);
+        grad.addColorStop(0, strength >= 0.8 ? "#fef08a" : "#e0f2fe");
+        grad.addColorStop(0.6, strength >= 0.8 ? "rgba(251, 146, 60, 0.75)" : "rgba(56, 189, 248, 0.65)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, radius * 1.6, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
     }

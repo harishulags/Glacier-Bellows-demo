@@ -18,6 +18,8 @@
       this.blocks = [];
       this.bellows = [];
       this.airPuffs = [];
+      this.airflowPulses = []; // Traveling compressed-air packets along bellows->forge pathways
+      this.forgeHeat = {};     // Keyed by "col,row" -> 0..100 heat level stoked by airflow
       this.player = null;
       this.moves = 0;
 
@@ -38,6 +40,8 @@
       this.blocks = [];
       this.bellows = [];
       this.airPuffs = [];
+      this.airflowPulses = [];
+      this.forgeHeat = {};
       this.lastFeedback = null;
 
       this.grid = this.levelData.grid.map((row, r) =>
@@ -202,6 +206,19 @@
         progress: 0,
         power: releasePressure / 100,
       });
+
+      // If connected to a forge hearth and aligned, send compressed air through the pathway
+      if (bellows.connectionTo && aligned) {
+        this.airflowPulses.push({
+          fromCol: bellows.col,
+          fromRow: bellows.row,
+          toCol: bellows.connectionTo.col,
+          toRow: bellows.connectionTo.row,
+          progress: 0,
+          pressure: releasePressure,
+          speed: 1.15 + (releasePressure / 100) * 1.1,
+        });
+      }
 
       let pushedAny = false;
       for (let step = 1; step <= reach; step += 1) {
@@ -372,6 +389,31 @@
         this.airPuffs[i].progress += dt * 2.6;
         if (this.airPuffs[i].progress >= 1) {
           this.airPuffs.splice(i, 1);
+        }
+      }
+
+      // Update traveling airflow pulses along bellows -> forge pathways
+      for (let i = this.airflowPulses.length - 1; i >= 0; i -= 1) {
+        const pulse = this.airflowPulses[i];
+        pulse.progress += dt * pulse.speed;
+        if (pulse.progress >= 1) {
+          const key = `${pulse.toCol},${pulse.toRow}`;
+          const prevHeat = this.forgeHeat[key] || 0;
+          this.forgeHeat[key] = Math.min(100, prevHeat + pulse.pressure * 0.65);
+          this.lastFeedback = {
+            text: `Forge +${Math.round(pulse.pressure * 0.65)}°`,
+            col: pulse.toCol,
+            row: pulse.toRow,
+            timer: 0.85,
+          };
+          this.airflowPulses.splice(i, 1);
+        }
+      }
+
+      // Gently cool down forge heat over time
+      for (const key of Object.keys(this.forgeHeat)) {
+        if (this.forgeHeat[key] > 0) {
+          this.forgeHeat[key] = Math.max(0, this.forgeHeat[key] - dt * 10);
         }
       }
 
