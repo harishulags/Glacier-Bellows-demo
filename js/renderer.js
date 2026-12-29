@@ -876,6 +876,30 @@
       ctx.fillStyle = "rgba(186, 230, 253, 0.9)";
       ctx.font = '12.5px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(game.levelData.subtitle, 28, 53);
+
+      // Step-by-step tutorial banner on Level 1
+      if (game.getTutorialStep) {
+        const tut = game.getTutorialStep();
+        if (tut) {
+          const bw = GAME_WIDTH - 64;
+          const bx = 32;
+          const by = GAME_HEIGHT - 44;
+          ctx.save();
+          ctx.fillStyle = "rgba(10, 29, 55, 0.84)";
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, 32, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '600 12.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#e0f2fe";
+          ctx.fillText(`Step ${tut.step}/${tut.total}: ${tut.text}`, GAME_WIDTH / 2, by + 20);
+          ctx.restore();
+        }
+      }
     }
   }
 

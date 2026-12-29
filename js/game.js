@@ -42,6 +42,7 @@
       this.airPuffs = [];
       this.airflowPulses = [];
       this.forgeHeat = {};
+      this.tutorialFiredAir = false;
       this.lastFeedback = null;
 
       this.grid = this.levelData.grid.map((row, r) =>
@@ -216,6 +217,7 @@
 
       // If connected to linked forge hearths and aligned, send compressed air to all of them
       if (bellows.connections && bellows.connections.length > 0 && aligned) {
+        this.tutorialFiredAir = true;
         const shareFactor = bellows.connections.length > 1 ? 0.8 : 1;
         for (const target of bellows.connections) {
           this.airflowPulses.push({
@@ -446,6 +448,40 @@
 
     render() {
       this.renderer.render(this);
+    }
+
+    getTutorialStep() {
+      if (!this.levelData || !this.levelData.isTutorial) return null;
+      const b = this.getNearestBellows();
+      const aligned = b && b.direction === b.targetDirection;
+      const { heatedCount, totalHearths, targetTemp } = this.getHearthStatus();
+
+      if (!aligned) {
+        return {
+          step: 1,
+          total: 4,
+          text: "Press Q or Right-Click the bellows to align airflow East (→) toward the forge.",
+        };
+      }
+      if (!this.tutorialFiredAir) {
+        return {
+          step: 2,
+          total: 4,
+          text: "Hold Space / E (or Left-Click the bellows) to compress the air bladder, then release!",
+        };
+      }
+      if (heatedCount < totalHearths) {
+        return {
+          step: 3,
+          total: 4,
+          text: `Pump the bellows to heat all linked hearths to ${targetTemp}°C (${heatedCount}/${totalHearths}).`,
+        };
+      }
+      return {
+        step: 4,
+        total: 4,
+        text: "Great! Now push the ice block across the icy bridge onto the green thermal beacon.",
+      };
     }
 
     getTargetTemp() {

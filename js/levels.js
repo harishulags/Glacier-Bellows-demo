@@ -19,8 +19,9 @@
   const LEVELS = [
     {
       id: 1,
-      name: "Drift Gate Forge",
-      subtitle: "Keep both linked hearths above 250°C with bellows airflow and place the ice block.",
+      name: "Drift Gate Forge (Tutorial)",
+      subtitle: "Tutorial: Align bellows, compress air bladder, heat both hearths, then place the block.",
+      isTutorial: true,
       targetTemp: 250,
       grid: [
         [1, 1, 1, 7, 7, 1, 1, 1],
@@ -35,7 +36,7 @@
         {
           col: 2,
           row: 4,
-          direction: 0,       // Points East across bridge (4,4) toward Forge (6,4)
+          direction: 3,       // Starts North so player practices aligning to East (0)
           targetDirection: 0,
           connections: [
             { col: 6, row: 4 },
