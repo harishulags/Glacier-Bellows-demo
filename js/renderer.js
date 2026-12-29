@@ -268,8 +268,9 @@
               const bState = bellows ? bellows.find((b) => b.col === c && b.row === r) : null;
               this.drawBellowsTile(ctx, x, y, tileSize, bState);
             } else if (tile === TileTypes.FORGE) {
-              const heat = (game.forgeHeat && game.forgeHeat[`${c},${r}`]) || 0;
-              this.drawForgeTile(ctx, x, y, tileSize, c, r, heat);
+              const heat = (game.forgeHeat && game.forgeHeat[`${c},${r}`]) || 20;
+              const targetTemp = game.getTargetTemp ? game.getTargetTemp() : 250;
+              this.drawForgeTile(ctx, x, y, tileSize, c, r, heat, targetTemp);
             }
           }
         }
@@ -524,10 +525,11 @@
       ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
     }
 
-    drawForgeTile(ctx, x, y, size, col, row, temp = 20) {
+    drawForgeTile(ctx, x, y, size, col, row, temp = 20, targetTemp = 250) {
       const cx = x + size / 2;
       const cy = y + size / 2;
       const heatPct = Math.max(0, Math.min(1, (temp - 20) / 980));
+      const isMaintained = temp >= targetTemp;
       const boost = 1 + heatPct * 0.45;
       const flicker = (0.86 + Math.sin(this.time * (5.2 + heatPct * 4) + col * 2 + row) * 0.14) * boost;
 
@@ -544,7 +546,7 @@
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = heatPct > 0.25 ? "#fbbf24" : "#78716c";
+      ctx.strokeStyle = isMaintained ? "#34d399" : heatPct > 0.25 ? "#fbbf24" : "#78716c";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
@@ -615,50 +617,53 @@
 
     drawBellowsConnections(ctx, bellowsList, offsetX, offsetY, tileSize, airflowPulses = []) {
       for (const b of bellowsList) {
-        if (!b.connectionTo) continue;
+        const targets = b.connections || (b.connectionTo ? [b.connectionTo] : []);
+        const aligned = b.direction === b.targetDirection;
         const x1 = offsetX + b.col * tileSize + tileSize / 2;
         const y1 = offsetY + b.row * tileSize + tileSize / 2;
-        const x2 = offsetX + b.connectionTo.col * tileSize + tileSize / 2;
-        const y2 = offsetY + b.connectionTo.row * tileSize + tileSize / 2;
-        const aligned = b.direction === b.targetDirection;
 
-        ctx.save();
-        ctx.strokeStyle = aligned
-          ? "rgba(251, 191, 36, 0.75)"
-          : "rgba(148, 163, 184, 0.42)";
-        ctx.lineWidth = aligned ? 3.5 : 2;
-        ctx.setLineDash(aligned ? [8, 6] : [5, 7]);
-        ctx.lineDashOffset = aligned ? -this.time * 28 : 0;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        for (const target of targets) {
+          const x2 = offsetX + target.col * tileSize + tileSize / 2;
+          const y2 = offsetY + target.row * tileSize + tileSize / 2;
 
-        // Directional flow chevron at midpoint
-        const mx = (x1 + x2) / 2;
-        const my = (y1 + y2) / 2;
-        const ang = Math.atan2(y2 - y1, x2 - x1);
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.rotate(ang);
-        ctx.strokeStyle = aligned ? "#fde047" : "#94a3b8";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-6, -5);
-        ctx.lineTo(4, 0);
-        ctx.lineTo(-6, 5);
-        ctx.stroke();
-        ctx.restore();
-
-        // Anchor connection rivet dots at both ends
-        for (const [ax, ay] of [[x1, y1], [x2, y2]]) {
-          ctx.fillStyle = aligned ? "#fde047" : "#94a3b8";
+          ctx.save();
+          ctx.strokeStyle = aligned
+            ? "rgba(251, 191, 36, 0.75)"
+            : "rgba(148, 163, 184, 0.42)";
+          ctx.lineWidth = aligned ? 3.5 : 2;
+          ctx.setLineDash(aligned ? [8, 6] : [5, 7]);
+          ctx.lineDashOffset = aligned ? -this.time * 28 : 0;
           ctx.beginPath();
-          ctx.arc(ax, ay, 4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Directional flow chevron at midpoint
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.strokeStyle = aligned ? "#fde047" : "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-6, -5);
+          ctx.lineTo(4, 0);
+          ctx.lineTo(-6, 5);
+          ctx.stroke();
+          ctx.restore();
+
+          // Anchor connection rivet dots at both ends
+          for (const [ax, ay] of [[x1, y1], [x2, y2]]) {
+            ctx.fillStyle = aligned ? "#fde047" : "#94a3b8";
+            ctx.beginPath();
+            ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // Draw traveling compressed-air pulse packets

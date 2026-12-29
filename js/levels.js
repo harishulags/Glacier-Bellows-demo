@@ -20,7 +20,8 @@
     {
       id: 1,
       name: "Drift Gate Forge",
-      subtitle: "Align the bellows (Right-Click / Q) to channel air across the bridge to the forge.",
+      subtitle: "Keep both linked hearths above 250°C with bellows airflow and place the ice block.",
+      targetTemp: 250,
       grid: [
         [1, 1, 1, 7, 7, 1, 1, 1],
         [1, 8, 0, 0, 5, 0, 0, 1],
@@ -36,14 +37,18 @@
           row: 4,
           direction: 0,       // Points East across bridge (4,4) toward Forge (6,4)
           targetDirection: 0,
-          connectionTo: { col: 6, row: 4 },
+          connections: [
+            { col: 6, row: 4 },
+            { col: 1, row: 1 },
+          ],
         },
       ],
     },
     {
       id: 2,
       name: "Twin Cryo Vents",
-      subtitle: "Align both bridge bellows assemblies to feed airflow toward the forge hearths.",
+      subtitle: "Align the bellows (Q / Right-Click) to maintain both linked hearths above 300°C.",
+      targetTemp: 300,
       grid: [
         [1, 1, 7, 1, 1, 1, 7, 1, 1],
         [1, 8, 0, 5, 1, 0, 0, 2, 1],
@@ -58,9 +63,12 @@
         {
           col: 3,
           row: 3,
-          direction: 3,       // Starts North; can rotate to align with Forge (1,1) or (6,5)
-          targetDirection: 1, // Aligned South/East toward lower forge bridge
-          connectionTo: { col: 6, row: 5 },
+          direction: 3,       // Starts North; rotate to align (targetDirection: 1)
+          targetDirection: 1,
+          connections: [
+            { col: 6, row: 5 },
+            { col: 1, row: 1 },
+          ],
         },
       ],
     },

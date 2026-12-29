@@ -58,12 +58,16 @@
             const config = (this.levelData.bellowsAssemblies || []).find(
               (a) => a.col === c && a.row === r
             );
+            const connections = config
+              ? config.connections || (config.connectionTo ? [config.connectionTo] : [])
+              : [];
             this.bellows.push({
               col: c,
               row: r,
               direction: config ? config.direction : 0,
               targetDirection: config ? config.targetDirection : 0,
-              connectionTo: config ? config.connectionTo : null,
+              connections,
+              connectionTo: connections[0] || null,
               compression: 0,      // 0 = relaxed, 1 = fully compressed
               pressure: 0,         // 0..100 numeric pressure value
               phase: "IDLE",       // IDLE | COMPRESSING | PRESSURIZED | RELEASING | RECOVERING
@@ -210,17 +214,20 @@
         power: releasePressure / 100,
       });
 
-      // If connected to a forge hearth and aligned, send compressed air through the pathway
-      if (bellows.connectionTo && aligned) {
-        this.airflowPulses.push({
-          fromCol: bellows.col,
-          fromRow: bellows.row,
-          toCol: bellows.connectionTo.col,
-          toRow: bellows.connectionTo.row,
-          progress: 0,
-          pressure: releasePressure,
-          speed: 1.15 + (releasePressure / 100) * 1.1,
-        });
+      // If connected to linked forge hearths and aligned, send compressed air to all of them
+      if (bellows.connections && bellows.connections.length > 0 && aligned) {
+        const shareFactor = bellows.connections.length > 1 ? 0.8 : 1;
+        for (const target of bellows.connections) {
+          this.airflowPulses.push({
+            fromCol: bellows.col,
+            fromRow: bellows.row,
+            toCol: target.col,
+            toRow: target.row,
+            progress: 0,
+            pressure: Math.round(releasePressure * shareFactor),
+            speed: 1.05 + (releasePressure / 100) * 1.15,
+          });
+        }
       }
 
       let pushedAny = false;
@@ -441,10 +448,22 @@
       this.renderer.render(this);
     }
 
+    getTargetTemp() {
+      return (this.levelData && this.levelData.targetTemp) || 250;
+    }
+
+    getHearthStatus() {
+      const targetTemp = this.getTargetTemp();
+      const temps = Object.values(this.forgeHeat);
+      const heatedCount = temps.filter((t) => t >= targetTemp).length;
+      return { heatedCount, totalHearths: temps.length, targetTemp };
+    }
+
     notifyHud() {
       const primaryBellows = this.getNearestBellows();
       const temps = Object.values(this.forgeHeat);
       const maxForgeTemp = temps.length > 0 ? Math.round(Math.max(...temps)) : 20;
+      const { heatedCount, totalHearths } = this.getHearthStatus();
       this.onHudUpdate({
         levelNumber: this.levelIndex + 1,
         totalLevels: this.levels.length,
@@ -452,6 +471,8 @@
         pressure: primaryBellows ? Math.round(primaryBellows.pressure) : 0,
         bellowsPhase: primaryBellows ? primaryBellows.phase : "IDLE",
         forgeTemp: maxForgeTemp,
+        heatedCount,
+        totalHearths,
         state: this.state.get(),
       });
     }
