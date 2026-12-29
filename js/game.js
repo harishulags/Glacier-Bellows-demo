@@ -21,6 +21,7 @@
       this.airflowPulses = []; // Traveling compressed-air packets along bellows->forge pathways
       this.forgeHeat = {};     // Keyed by "col,row" -> 0..1000 °C heat level stoked by airflow
       this.tokens = [];        // Lightweight physics tokens affected by gravity, wind & bellows
+      this.cornices = [];      // Shearing snow cornice hazards (active in Level 2 only)
       this.wind = {
         phase: "CALM",         // CALM | WARNING | GUSTING
         direction: 1,          // 1 = East (→), -1 = West (←)
@@ -57,6 +58,14 @@
         vy: 0,
         radius: 0.22,
         onGround: false,
+      }));
+      this.cornices = (this.levelData.snowCornices || []).map((c) => ({
+        col: c.col,
+        row: c.row,
+        phase: "IDLE",         // IDLE | WARNING | COLLAPSING | RESETTING
+        timer: 3.5 + (c.delay || 0),
+        duration: 3.5 + (c.delay || 0),
+        collapseProgress: 0,
       }));
       this.tutorialFiredAir = false;
       this.hearthHoldTimer = 0; // Seconds all linked hearths have stayed >= targetTemp
@@ -446,6 +455,56 @@
         }
       }
       if (pressureChanged) this.notifyHud();
+
+      // Update shearing snow cornice hazards (warning & collapse cycles; Level 2+)
+      for (const c of this.cornices) {
+        c.timer -= dt;
+        if (c.phase === "COLLAPSING") {
+          c.collapseProgress = Math.min(1, 1 - c.timer / c.duration);
+        } else {
+          c.collapseProgress = 0;
+        }
+
+        if (c.timer <= 0) {
+          if (c.phase === "IDLE") {
+            c.phase = "WARNING";
+            c.duration = 2.2;
+            c.timer = 2.2;
+          } else if (c.phase === "WARNING") {
+            c.phase = "COLLAPSING";
+            c.duration = 0.9;
+            c.timer = 0.9;
+            // Apply downward shear force to nearby tokens & chill nearby forge hearths
+            for (const token of this.tokens) {
+              if (Math.abs(token.col - (c.col + 0.5)) < 1.3 && token.row >= c.row && token.row < c.row + 3) {
+                token.vy += 4.5;
+                token.vx += (Math.random() - 0.5) * 2.2;
+                token.onGround = false;
+              }
+            }
+            for (const key of Object.keys(this.forgeHeat)) {
+              const [fc, fr] = key.split(",").map(Number);
+              if (Math.abs(fc - c.col) <= 2 && fr >= c.row && fr <= c.row + 2) {
+                this.forgeHeat[key] = Math.max(20, this.forgeHeat[key] - 18);
+              }
+            }
+            this.lastFeedback = {
+              text: "Cornice Shear!",
+              col: c.col,
+              row: c.row,
+              timer: 0.75,
+            };
+          } else if (c.phase === "COLLAPSING") {
+            c.phase = "RESETTING";
+            c.duration = 2.5;
+            c.timer = 2.5;
+          } else {
+            c.phase = "IDLE";
+            c.duration = 4.5;
+            c.timer = 4.5;
+          }
+        }
+      }
 
       // Update periodic alpine wind gust cycle (CALM -> WARNING -> GUSTING)
       this.wind.timer -= dt;

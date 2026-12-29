@@ -66,6 +66,11 @@
         [1, 1, 7, 1, 1, 1, 7, 1, 1, 1, 1],
       ],
       playerStart: { col: 1, row: 4 },
+      snowCornices: [
+        { col: 2, row: 0, delay: 0.0 },
+        { col: 6, row: 0, delay: 2.8 },
+        { col: 5, row: 3, delay: 1.4 },
+      ],
       tokens: [
         { col: 2.5, row: 1.3 },
         { col: 5.5, row: 1.3 },

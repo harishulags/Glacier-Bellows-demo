@@ -387,6 +387,11 @@
         this.drawPlayer(ctx, cx, cy, tileSize);
       }
 
+      // Draw shearing snow cornice hazards (Level 2+)
+      if (game.cornices && game.cornices.length > 0) {
+        this.drawSnowCornices(ctx, game.cornices, offsetX, offsetY, tileSize);
+      }
+
       // Draw floating input feedback badge
       if (lastFeedback) {
         const fx = offsetX + lastFeedback.col * tileSize + tileSize / 2;
@@ -886,6 +891,61 @@
       ctx.beginPath();
       ctx.arc(cx, cy + bob + radius * 0.52, radius * 0.22, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    drawSnowCornices(ctx, cornices, offsetX, offsetY, tileSize) {
+      for (const c of cornices) {
+        const x = offsetX + c.col * tileSize;
+        const y = offsetY + c.row * tileSize;
+        const cx = x + tileSize / 2;
+        const isWarn = c.phase === "WARNING";
+        const isCollapse = c.phase === "COLLAPSING";
+        const shake = isWarn ? Math.sin(this.time * 42 + c.col) * 2.5 : 0;
+
+        ctx.save();
+        // Overhanging snow cornice lip
+        ctx.fillStyle = isWarn ? "#fef9c3" : "#f0f9ff";
+        ctx.beginPath();
+        ctx.roundRect(x + 2 + shake, y + 2, tileSize - 4, tileSize * 0.34, 6);
+        ctx.fill();
+
+        if (isWarn) {
+          // Cracks & amber warning triangle
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - 8 + shake, y + 4);
+          ctx.lineTo(cx - 2 + shake, y + tileSize * 0.25);
+          ctx.lineTo(cx + 6 + shake, y + tileSize * 0.12);
+          ctx.stroke();
+
+          const pulse = 0.7 + Math.sin(this.time * 14) * 0.3;
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.moveTo(cx, y - 14);
+          ctx.lineTo(cx - 9, y + 2);
+          ctx.lineTo(cx + 9, y + 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = "center";
+          ctx.fillText("!", cx, y - 1);
+        } else if (isCollapse) {
+          // Falling snow avalanche debris plunging downward
+          const dropY = y + tileSize * 0.25 + c.collapseProgress * tileSize * 2.1;
+          const alpha = 1 - c.collapseProgress * 0.7;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = "#e0f2fe";
+          for (let i = -1; i <= 1; i += 1) {
+            ctx.beginPath();
+            ctx.arc(cx + i * 11, dropY + Math.abs(i) * 6, 7 - c.collapseProgress * 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
     }
 
     drawWindEffects(ctx, wind) {
