@@ -507,22 +507,23 @@
       }
 
       // Update periodic alpine wind gust cycle (CALM -> WARNING -> GUSTING)
+      const windScale = (this.levelData && this.levelData.windCycleScale) || 1.0;
       this.wind.timer -= dt;
       if (this.wind.timer <= 0) {
         if (this.wind.phase === "CALM") {
           this.wind.phase = "WARNING";
-          this.wind.duration = 2.0;
-          this.wind.timer = 2.0;
+          this.wind.duration = 2.0 * windScale;
+          this.wind.timer = this.wind.duration;
           this.wind.strength = 0.25;
         } else if (this.wind.phase === "WARNING") {
           this.wind.phase = "GUSTING";
-          this.wind.duration = 2.2;
-          this.wind.timer = 2.2;
+          this.wind.duration = 2.2 * windScale;
+          this.wind.timer = this.wind.duration;
           this.wind.strength = 1.0;
         } else {
           this.wind.phase = "CALM";
-          this.wind.duration = 4.5;
-          this.wind.timer = 4.5;
+          this.wind.duration = 4.5 * windScale;
+          this.wind.timer = this.wind.duration;
           this.wind.strength = 0;
           this.wind.direction *= -1; // Alternate East / West gusts
         }
@@ -596,11 +597,12 @@
       }
 
       // Gradually cool forge hearths toward ambient (20°C) when airflow is insufficient
+      const coolingRate = (this.levelData && this.levelData.coolingRate) || 32;
       let tempChanged = false;
       for (const key of Object.keys(this.forgeHeat)) {
         const prevRounded = Math.round(this.forgeHeat[key]);
         if (this.forgeHeat[key] > 20) {
-          this.forgeHeat[key] = Math.max(20, this.forgeHeat[key] - dt * 32);
+          this.forgeHeat[key] = Math.max(20, this.forgeHeat[key] - dt * coolingRate);
         }
         if (Math.round(this.forgeHeat[key]) !== prevRounded) {
           tempChanged = true;

@@ -1050,7 +1050,7 @@
       ctx.font = '12.5px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(game.levelData.subtitle, 28, 53);
 
-      // Step-by-step tutorial banner & hold-progress bar on Level 1
+      // Step-by-step tutorial banner (Level 1) or sustained-heat challenge bar (Level 2+)
       if (game.getTutorialStep) {
         const tut = game.getTutorialStep();
         if (tut) {
@@ -1082,6 +1082,41 @@
             ctx.fillStyle = pct >= 1 ? "#34d399" : "#38bdf8";
             ctx.fillRect(pbX, pbY, pbW * pct, 5);
           }
+          ctx.restore();
+        } else if (game.levelData && game.levelData.holdDuration) {
+          const { heatedCount, totalHearths, targetTemp } = game.getHearthStatus();
+          const hold = game.hearthHoldTimer || 0;
+          const dur = game.levelData.holdDuration;
+          const pct = Math.max(0, Math.min(1, hold / dur));
+          const bw = GAME_WIDTH - 64;
+          const bx = 32;
+          const by = GAME_HEIGHT - 48;
+
+          ctx.save();
+          ctx.fillStyle = "rgba(10, 29, 55, 0.86)";
+          ctx.strokeStyle = heatedCount === totalHearths ? "#34d399" : "rgba(251, 146, 60, 0.7)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, 36, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '600 12.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = "center";
+          ctx.fillStyle = heatedCount === totalHearths ? "#a7f3d0" : "#fed7aa";
+          ctx.fillText(
+            `Hold all ${totalHearths} hearths ≥ ${targetTemp}°C: ${heatedCount}/${totalHearths} lit  •  ${hold.toFixed(1)}s / ${dur.toFixed(1)}s`,
+            GAME_WIDTH / 2,
+            by + 18
+          );
+
+          const pbX = bx + 16;
+          const pbY = by + 26;
+          const pbW = bw - 32;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+          ctx.fillRect(pbX, pbY, pbW, 5);
+          ctx.fillStyle = pct >= 1 ? "#34d399" : heatedCount === totalHearths ? "#fde047" : "#fb923c";
+          ctx.fillRect(pbX, pbY, pbW * pct, 5);
           ctx.restore();
         }
       }

@@ -53,9 +53,11 @@
     {
       id: 2,
       name: "Twin Cryo Lanes",
-      subtitle: "Split-lane challenge: align both bellows & hold all linked hearths at 300°C+ for 6s!",
-      targetTemp: 300,
-      holdDuration: 6.0,
+      subtitle: "Challenge: Hold all 4 hearths at 350°C+ for 7.5s across both lanes under rapid gusts & cornices!",
+      targetTemp: 350,
+      holdDuration: 7.5,
+      coolingRate: 42,      // Faster heat loss in Level 2
+      windCycleScale: 0.72, // More frequent wind gust cycles
       grid: [
         [1, 1, 7, 1, 1, 1, 7, 1, 1, 1, 1],
         [1, 8, 0, 4, 5, 6, 0, 3, 0, 2, 1],
